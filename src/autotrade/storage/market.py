@@ -123,19 +123,21 @@ class MarketStore:
         ).fetchall()
         return [str(r[0]) for r in rows]
 
-    def mints_without_info(self, mints: list[str]) -> list[str]:
-        have = (
-            {
-                r[0]
-                for r in self._c.execute(
-                    f"SELECT DISTINCT mint FROM mint_info WHERE mint IN ({','.join('?' * len(mints))})",  # noqa: S608 (placeholders only)
-                    mints,
-                )
-            }
-            if mints
-            else set()
-        )
-        return [m for m in mints if m not in have]
+    def mints_without_info(self, mints: list[str], now_ms: int, unknown_retry_ms: int = 10 * 60_000) -> list[str]:
+        """Mints needing a security fetch: never fetched, or last result UNKNOWN and older than the retry delay
+        (e.g. RPC had not indexed a brand-new mint yet). OK/REJECTED are final: authorities cannot be re-added."""
+        if not mints:
+            return []
+        ph = ",".join("?" * len(mints))
+        rows = self._c.execute(
+            f"SELECT m.mint, m.status, m.received_at_ms FROM mint_info m WHERE m.mint IN ({ph})"
+            " AND m.id = (SELECT MAX(id) FROM mint_info n WHERE n.mint = m.mint)",
+            mints,
+        ).fetchall()
+        last = {str(r[0]): (str(r[1]), int(r[2])) for r in rows}
+        return [
+            m for m in mints if m not in last or (last[m][0] == "UNKNOWN" and now_ms - last[m][1] >= unknown_retry_ms)
+        ]
 
     def save_pairs(self, obs_id: int, received_ms: int, pairs: list[PairObs]) -> None:
         self._c.executemany(
@@ -260,3 +262,11 @@ def screening_candidates(conn: sqlite3.Connection, since_ms: int, min_liq_micro:
         (since_ms, min_liq_micro, limit),
     ).fetchall()
     return [str(r[0]) for r in rows]
+
+
+def prune_raw_bodies(conn: sqlite3.Connection, before_ms: int) -> int:
+    """Retention: drop raw payload bodies older than before_ms; provenance rows and snapshots stay."""
+    cur = conn.execute(
+        "UPDATE raw_observation SET body_zlib = x'' WHERE received_at_ms < ? AND length(body_zlib) > 0", (before_ms,)
+    )
+    return cur.rowcount

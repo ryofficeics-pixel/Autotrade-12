@@ -108,6 +108,11 @@ CSP = "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'
 PAGE = (Path(__file__).parent / "dashboard.html").read_text(encoding="utf-8")
 
 
+def host_allowed(host: str | None, port: int) -> bool:
+    """Blocks DNS-rebinding: a web page on another site resolving its name to 127.0.0.1."""
+    return host in (f"127.0.0.1:{port}", f"localhost:{port}")
+
+
 def serve(data_dir: Path, port: int) -> None:
     class H(BaseHTTPRequestHandler):
         def _send(self, code: int, body: bytes, ctype: str) -> None:
@@ -122,7 +127,9 @@ def serve(data_dir: Path, port: int) -> None:
             self.wfile.write(body)
 
         def do_GET(self) -> None:  # noqa: N802
-            if self.path == "/":
+            if not host_allowed(self.headers.get("Host"), port):
+                self._send(403, b"forbidden host", "text/plain")
+            elif self.path == "/":
                 self._send(200, PAGE.encode(), "text/html; charset=utf-8")
             elif self.path == "/api/status":
                 try:
