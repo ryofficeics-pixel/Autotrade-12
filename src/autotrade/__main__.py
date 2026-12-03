@@ -165,7 +165,8 @@ def cmd_backtest_fetch(a: argparse.Namespace) -> int:
     _logging(a.data_dir, "backtest")
     c = _bt_open(a.data_dir)
     http = HttpClient(GECKO_PACING, timeout_s=20.0, max_retries=5)
-    log.info("universe pools=%d", fetch_universe(c, http, a.pages, PARAMS.min_liquidity_usd_micro))
+    if a.refresh_universe or not c.execute("SELECT 1 FROM bt_pool LIMIT 1").fetchone():
+        log.info("universe pools=%d", fetch_universe(c, http, a.pages, PARAMS.min_liquidity_usd_micro))
     now = _now_ms()
     pools = [r[0] for r in c.execute("SELECT pool FROM bt_pool ORDER BY reserve_usd_micro_now DESC")]
     for i, pool in enumerate(pools, 1):
@@ -204,6 +205,7 @@ def main(argv: list[str] | None = None) -> int:
             s.add_argument("--sweep-every", type=float, default=120.0, help="wide discovery/poll seconds")
         if name == "backtest-fetch":
             s.add_argument("--pages", type=int, default=10)
+            s.add_argument("--refresh-universe", action="store_true")
         if name == "dashboard":
             s.add_argument("--port", type=int, default=8765)
         if name == "sign-interim":
