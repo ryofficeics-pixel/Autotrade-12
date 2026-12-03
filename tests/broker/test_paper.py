@@ -130,3 +130,30 @@ class TestNoSigning(unittest.TestCase):
         )
         for f in pathlib.Path("src/autotrade").rglob("*.py"):
             self.assertIsNone(bad.search(f.read_text()), str(f))
+
+
+class TestConsecutiveLosses(unittest.TestCase):
+    def test_buy_fees_count_toward_loss(self):
+        # Price rises just enough to cover sell-side costs and basis, but not buy-side fees.
+        c, led = funded()
+        b = broker(c, led)
+        d = approve_buy(c)
+        f = b.execute(d.decision_id, snap(), NOW)
+        held = position_qty(c, "M1")
+        basis = led.balance("POSITION:M1")
+        x = evaluate_exit(ExitIntent("x1", "M1", "P1", held, "s"), held, P, NOW + 1)
+        RiskStore(c).record(x)
+        # find reserves where proceeds lands in (basis, basis + buy fees)
+        buy_cost = f.gross_usd_micro + f.network_fee_usd_micro
+        r_usd = 100_000 * USD
+        while True:
+            s = snap(reserve_usd_micro=r_usd)
+            from autotrade.core.amm import executable_sell_value
+
+            proceeds = executable_sell_value(held, r_usd, s.reserve_token, s.fee_bps, P.network_fee_usd_micro)
+            if proceeds > basis:
+                break
+            r_usd += 10 * USD
+        self.assertLess(proceeds, buy_cost)
+        b.execute(x.decision_id, s, NOW + 1)
+        self.assertEqual(consecutive_losses(c), 1)

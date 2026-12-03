@@ -5,6 +5,7 @@ from __future__ import annotations
 import sqlite3
 
 from autotrade.core.amm import executable_sell_value
+from autotrade.core.money import mul_div_half_even
 from autotrade.ledger.ledger import Ledger
 from autotrade.marketstate.freshness import PoolSnapshot, is_fresh
 from autotrade.storage.db import scalar_int
@@ -51,21 +52,31 @@ def equity(ledger: Ledger, marks: dict[str, int]) -> int:
 
 
 def consecutive_losses(conn: sqlite3.Connection) -> int:
-    """Count trailing losing round-trips: a SELL whose posting credits less to cash than the
-    basis it removed (net realized < 0), across all mints, newest first."""
-    rows = conn.execute(
-        "SELECT f.fill_id FROM paper_fill f WHERE f.side='SELL' ORDER BY f.filled_at_ms DESC, f.rowid DESC"
+    """Trailing count of losing exits, newest first, across mints. An exit loses when its cash
+    proceeds are below its share of the full buy cost (gross + all buy fees). Positions are
+    single-lot (no averaging down), so the cost comes from the latest BUY of that mint before it."""
+    sells = conn.execute(
+        "SELECT fill_id, mint, -qty_delta, filled_at_ms, rowid FROM paper_fill WHERE side='SELL' "
+        "ORDER BY filled_at_ms DESC, rowid DESC"
     ).fetchall()
     n = 0
-    for (fid,) in rows:
-        cash = conn.execute(
-            "SELECT COALESCE(SUM(amount_micro),0) FROM ledger_entry WHERE posting_id=? AND account='CASH_USD'", (fid,)
-        ).fetchone()[0]
-        basis = -conn.execute(
-            "SELECT COALESCE(SUM(amount_micro),0) FROM ledger_entry WHERE posting_id=? AND account GLOB 'POSITION:*'",
+    for fid, mint, qty, at_ms, rid in sells:
+        buy = conn.execute(
+            "SELECT qty_delta, gross_usd_micro + network_fee_usd_micro FROM paper_fill "
+            "WHERE side='BUY' AND mint=? AND (filled_at_ms < ? OR (filled_at_ms = ? AND rowid < ?)) "
+            "ORDER BY filled_at_ms DESC, rowid DESC LIMIT 1",
+            (mint, at_ms, at_ms, rid),
+        ).fetchone()
+        if buy is None:
+            raise ValueError(f"sell {fid!r} has no preceding buy")  # integrity error, fail closed
+        buy_qty, buy_cost = buy
+        cost = mul_div_half_even(buy_cost, qty, buy_qty)
+        cash = scalar_int(
+            conn,
+            "SELECT COALESCE(SUM(amount_micro),0) FROM ledger_entry WHERE posting_id=? AND account='CASH_USD'",
             (fid,),
-        ).fetchone()[0]
-        if cash - basis < 0:
+        )
+        if cash < cost:
             n += 1
         else:
             break
