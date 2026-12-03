@@ -1,0 +1,13 @@
+[project]
+name = "autotrade"
+version = "0.1.0"
+description = "Local-first Solana paper-trading engine (paper only; no keys, signing or broadcast)."
+requires-python = ">=3.12"
+dependencies = []
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]

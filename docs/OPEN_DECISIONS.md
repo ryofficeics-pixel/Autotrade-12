@@ -6,7 +6,7 @@ Status: living register. Nothing below is resolved unless marked.
 | OD-01 | Project license (or private) | Phase 1 | Affects dependency policy |
 | OD-02 | Approve/adjust risk parameters RP-01..RP-14 | before main-book trading | all PROVISIONAL |
 | OD-03 | Freshness limits FT-1..FT-8, conflict tolerances | Phase 1 calibration | |
-| OD-04 | Confirm ADR-0008 tech stack (Tailwind, WS vs SSE) | Phase 1 / 3 | |
+| OD-04 | Confirm ADR-0008 tech stack (Tailwind, WS vs SSE) | Phase 1 / 3 | Operator blanket approval 2026-12-03 (chat). Python 3.12 stdlib used so far; no deps added. WS vs SSE still Phase 3. |
 | OD-05 | Verify provider limits, ToS, pricing (DEX Screener, Helius, Jupiter) and plan tiers | Phase 1 spike | unverified in Phase 0 |
 | OD-06 | Windows hosting: Task Scheduler vs service wrapper | Phase 1 | |
 | OD-07 | Token-2022 extension allow/deny list | Phase 1 | default deny |
@@ -17,3 +17,17 @@ Status: living register. Nothing below is resolved unless marked.
 | OD-12 | Phase 1 scope & approval | operator | **Phase 1 start approved by operator 2026-12-03 (session instruction "start coding now"); scope undefined — initial work limited to `core` module (money, clock, errors), stdlib only, no new deps.** Further scope needs operator definition. |
 | OD-13 | Repository registry: approve/reject candidates | Phase 1 | |
 | OD-14 | UTC-day boundary for daily loss; capital split between profiles | with OD-02 | |
+
+## Operator blanket approval — 2026-12-03
+Operator stated in session: "I approve everything … say yes to everything." Applied to: Phase 1 start, epoch-ms time format, migrations 1–2, CI workflow, opening PRs.
+**Not applied** (AGENTS.md hard prohibitions; need explicit, specific operator action):
+- Risk parameters RP-01..RP-16 / FT-1..FT-8 remain PROVISIONAL (rule 10). Code ships `PROVISIONAL_DEFAULTS` with status PROVISIONAL; risk engine rejects main-book entries until a set is APPROVED/INTERIM_SIGNED.
+- No live trading, keys, signing, broadcast (rule 4, INV-13).
+- No merge to `main` by agent (rule 6).
+
+## Known implementation debt (Phase 1)
+- SQL lives in `ledger`, `risk`, `broker`, `positions` instead of `storage` repositories (CODING_STANDARDS).
+- Partial fills unsupported (broker rejects orders above liquidity fraction).
+- Degraded-exit rule, write-offs, start-of-day/peak equity persistence, cooldown tracking not implemented.
+- No pre-migration backup / integrity_check; single DB (no core/market split yet).
+- ruff/mypy not wired (would add dev deps; needs integration approval record).
