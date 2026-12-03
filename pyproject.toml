@@ -12,6 +12,9 @@ build-backend = "setuptools.build_meta"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+autotrade = ["api/*.html"]
+
 [project.optional-dependencies]
 dev = [
   "ruff==0.8.4",
@@ -34,6 +37,7 @@ ignore = ["S101", "UP038"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S", "E501", "E741"]
 "src/autotrade/storage/migrations.py" = ["E501"]
+"src/autotrade/storage/market.py" = ["S608"]  # IN (?,?,..) placeholder lists only
 
 [tool.mypy]
 strict = true
@@ -78,3 +82,9 @@ name = "financial modules never touch network providers"
 type = "forbidden"
 source_modules = ["autotrade.core", "autotrade.ledger", "autotrade.risk", "autotrade.broker", "autotrade.positions", "autotrade.marketstate", "autotrade.normalize"]
 forbidden_modules = ["autotrade.providers", "autotrade.collector"]
+
+[[tool.importlinter.contracts]]
+name = "strategy is pure (no risk/broker/ledger/storage/network)"
+type = "forbidden"
+source_modules = ["autotrade.strategy"]
+forbidden_modules = ["autotrade.risk", "autotrade.broker", "autotrade.ledger", "autotrade.storage", "autotrade.providers", "autotrade.collector", "autotrade.positions"]

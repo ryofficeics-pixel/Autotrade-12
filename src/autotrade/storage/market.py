@@ -197,3 +197,66 @@ class MarketStore:
             t: int(self._c.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0])  # noqa: S608 (fixed table names)
             for t in ("token", "pair_snapshot", "jup_price", "mint_info", "raw_observation")
         }
+
+
+def latest_pair_rows(conn: sqlite3.Connection, mints: list[str]) -> dict[str, tuple[object, ...]]:
+    """Latest snapshot per mint, choosing the deepest pair in the most recent observation batch."""
+    if not mints:
+        return {}
+    ph = ",".join("?" * len(mints))
+    rows = conn.execute(
+        "SELECT p.mint, p.pair_address, p.quote_mint, p.dex_id, p.price_usd, p.liquidity_usd_micro, p.liquidity_base,"
+        " p.volume_h24_usd_micro, p.txns_h24, p.pair_created_at_ms, p.received_at_ms, p.id"
+        f" FROM pair_snapshot p WHERE p.mint IN ({ph}) AND p.received_at_ms ="  # noqa: S608 (placeholders only)
+        " (SELECT MAX(received_at_ms) FROM pair_snapshot q WHERE q.mint = p.mint)"
+        " ORDER BY p.mint, COALESCE(p.liquidity_usd_micro, -1) DESC",
+        mints,
+    ).fetchall()
+    out: dict[str, tuple[object, ...]] = {}
+    for r in rows:
+        out.setdefault(str(r[0]), tuple(r))
+    return out
+
+
+def latest_jup_rows(conn: sqlite3.Connection, mints: list[str]) -> dict[str, tuple[object, ...]]:
+    if not mints:
+        return {}
+    ph = ",".join("?" * len(mints))
+    rows = conn.execute(
+        "SELECT j.mint, j.price_usd, j.liquidity_usd_micro, j.decimals, j.received_at_ms, j.id FROM jup_price j"
+        f" WHERE j.mint IN ({ph}) AND j.id = (SELECT MAX(id) FROM jup_price k WHERE k.mint = j.mint)",  # noqa: S608
+        mints,
+    ).fetchall()
+    return {str(r[0]): tuple(r) for r in rows}
+
+
+def latest_mint_status(conn: sqlite3.Connection, mints: list[str]) -> dict[str, tuple[str, int | None]]:
+    if not mints:
+        return {}
+    ph = ",".join("?" * len(mints))
+    rows = conn.execute(
+        "SELECT m.mint, m.status, m.decimals FROM mint_info m"
+        f" WHERE m.mint IN ({ph}) AND m.id = (SELECT MAX(id) FROM mint_info n WHERE n.mint = m.mint)",  # noqa: S608
+        mints,
+    ).fetchall()
+    return {str(r[0]): (str(r[1]), r[2] if isinstance(r[2], int) else None) for r in rows}
+
+
+def price_at_or_before(conn: sqlite3.Connection, mint: str, at_ms: int) -> tuple[str, int] | None:
+    """Latest DEX Screener price observed at or before at_ms (point-in-time; no look-ahead)."""
+    r = conn.execute(
+        "SELECT price_usd, received_at_ms FROM pair_snapshot"
+        " WHERE mint=? AND received_at_ms<=? AND price_usd IS NOT NULL"
+        " ORDER BY received_at_ms DESC, COALESCE(liquidity_usd_micro,-1) DESC LIMIT 1",
+        (mint, at_ms),
+    ).fetchone()
+    return None if r is None else (str(r[0]), int(r[1]))
+
+
+def screening_candidates(conn: sqlite3.Connection, since_ms: int, min_liq_micro: int, limit: int) -> list[str]:
+    rows = conn.execute(
+        "SELECT mint, MAX(liquidity_usd_micro) l FROM pair_snapshot WHERE received_at_ms>=? GROUP BY mint"
+        " HAVING l>=? ORDER BY l DESC LIMIT ?",
+        (since_ms, min_liq_micro, limit),
+    ).fetchall()
+    return [str(r[0]) for r in rows]

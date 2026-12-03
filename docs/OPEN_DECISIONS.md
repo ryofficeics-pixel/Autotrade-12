@@ -28,5 +28,7 @@ Operator stated in session: "I approve everything … say yes to everything." Ap
 ## Known implementation debt (Phase 1)
 - SQL lives in `ledger`, `risk`, `broker`, `positions` instead of `storage` repositories (CODING_STANDARDS).
 - Partial fills unsupported (broker rejects orders above liquidity fraction).
-- Degraded-exit rule, write-offs, start-of-day/peak equity persistence, cooldown tracking not implemented.
+- Degraded-exit rule and write-offs not implemented (engine holds a position when no fresh mark; no STUCK handling yet).
+- DEX fee unknown from providers: flat 100 bps assumed (PROVISIONAL, pessimistic). Jupiter liquidity treated as one-sided (~½ DEX Screener pool total, observed 2026-12-03).
+- Providers give no source timestamps ⇒ SOURCE_TS_UNKNOWN 5 s limit governs every entry (engine fetches then decides immediately).
 - No pre-migration backup / integrity_check; single DB (no core/market split yet).
