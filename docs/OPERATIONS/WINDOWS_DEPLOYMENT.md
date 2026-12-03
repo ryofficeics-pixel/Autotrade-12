@@ -21,3 +21,12 @@ Prereqs: Python 3.12 (`py -3.12`), Git. No API keys needed (public read-only end
 3. Data: `%LOCALAPPDATA%\Autotrade12\data\market.db` (SQLite), log `collector.log`. Keep this folder **outside OneDrive**.
 4. Auto-start: Task Scheduler → Create Task → Trigger "At log on" → Action `powershell.exe -ExecutionPolicy Bypass -File <repo>\scripts\run_collector.ps1`; Settings: "Run whether user is logged on or not", disable "Stop the task if it runs longer than". Power plan: disable sleep (sleep = data gaps).
 Traffic: ~1 req/s per provider (DEX Screener, Jupiter lite API, Solana public RPC). Limits PROVISIONAL (OD-05).
+
+## Paper-trading engine (shadow book)
+`python -m autotrade run --data-dir <dir>` runs collector + engine (cycle 15 s, wide sweep 120 s). `scripts\run_engine.ps1` wraps it with restart + crash-loop guard.
+- Starts **observe-only**: risk set is PROVISIONAL ⇒ every entry rejected (`PARAMS_NOT_APPROVED`), decisions still logged.
+- **Operator action** to enable paper entries (agents never run this):
+  `python -m autotrade sign-interim --data-dir <dir> --operator "<your name>" --note "paper interim"` then type `SIGN`.
+  Signs the register values unchanged as INTERIM_SIGNED (RISK_POLICY), paper only; stored append-only in `core.db`.
+- `python -m autotrade status --data-dir <dir>`: equity, cash, fees, fills, open positions, ledger verification.
+- Strategy: `strat.momentum@1` (CANDIDATE, shadow book). Thresholds PROVISIONAL.

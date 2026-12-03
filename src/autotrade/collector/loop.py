@@ -92,6 +92,26 @@ class Collector:
             )
         return stats
 
+    def fetch_focus(self, mints: list[str]) -> dict[str, int]:
+        """Fresh data for a small focus set (<= 30): security first, then both price sources
+        back to back so they land close together for alignment checks."""
+        stats = {"pairs": 0, "prices": 0, "mint_infos": 0, "errors": 0}
+        mints = mints[: sources.DEX_BATCH]
+        if not mints:
+            return stats
+        missing = self._store.mints_without_info(mints)
+        if missing:
+            self._cycle(
+                stats,
+                "solana_rpc",
+                "getMultipleAccounts",
+                missing,
+                partial(sources.rpc_mints, self._http, self._cfg.rpc_url, missing),
+            )
+        self._cycle(stats, "dexscreener", "tokens", mints, partial(sources.dex_pairs_for_tokens, self._http, mints))
+        self._cycle(stats, "jupiter", "price/v3", mints, partial(sources.jup_prices, self._http, mints))
+        return stats
+
     def _cycle(
         self, stats: dict[str, int], provider: str, endpoint: str, batch: list[str], fn: Callable[[], Response]
     ) -> None:

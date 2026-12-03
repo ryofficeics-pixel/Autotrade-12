@@ -74,4 +74,32 @@ WHEN (SELECT status FROM risk_decision WHERE decision_id = NEW.decision_id) IS N
 BEGIN SELECT RAISE(ABORT,'fill requires APPROVED risk decision'); END;
 """
 
-MIGRATIONS = [Migration(1, "ledger_core", _M1), Migration(2, "risk_broker_core", _M2)]
+_M3 = """
+CREATE TABLE equity_mark(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  at_ms INTEGER NOT NULL,
+  equity_usd_micro INTEGER NOT NULL,
+  cash_usd_micro INTEGER NOT NULL,
+  marks_complete INTEGER NOT NULL CHECK (marks_complete IN (0,1))
+) STRICT;
+CREATE INDEX ix_equity_mark_at ON equity_mark(at_ms);
+CREATE TABLE risk_parameter_set(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  version TEXT NOT NULL UNIQUE,
+  status TEXT NOT NULL CHECK (status IN ('INTERIM_SIGNED','APPROVED')),
+  params_json TEXT NOT NULL,
+  signed_by TEXT NOT NULL CHECK (length(trim(signed_by)) > 0),
+  note TEXT NOT NULL CHECK (length(trim(note)) > 0),
+  signed_at_ms INTEGER NOT NULL
+) STRICT;
+CREATE TRIGGER equity_mark_no_update BEFORE UPDATE ON equity_mark BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER equity_mark_no_delete BEFORE DELETE ON equity_mark BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER risk_set_no_update BEFORE UPDATE ON risk_parameter_set BEGIN SELECT RAISE(ABORT,'append-only'); END;
+CREATE TRIGGER risk_set_no_delete BEFORE DELETE ON risk_parameter_set BEGIN SELECT RAISE(ABORT,'append-only'); END;
+"""
+
+MIGRATIONS = [
+    Migration(1, "ledger_core", _M1),
+    Migration(2, "risk_broker_core", _M2),
+    Migration(3, "equity_marks_and_signed_risk_sets", _M3),
+]

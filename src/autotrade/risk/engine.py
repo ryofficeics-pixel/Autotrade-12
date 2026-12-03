@@ -50,6 +50,7 @@ class EntryIntent:
     token_eligible: bool  # STRATEGY_ELIGIBLE from screening/identity
     security_known: bool  # INV-06: unknown ⇒ not eligible
     quote_allowed: bool
+    book: str = "main"  # 'main' (ACTIVE strategies only) | 'shadow' (paper evaluation; CANDIDATE allowed)
 
 
 @dataclass(frozen=True)
@@ -109,8 +110,14 @@ def evaluate_entry(
         reasons += [f"BREAKER_{b}" for b in sorted(set(active_breakers) | set(trips))]
     if not p.main_book_allowed:
         reasons.append("PARAMS_NOT_APPROVED")
-    if intent.strategy_status != "ACTIVE":
-        reasons.append("STRATEGY_NOT_ACTIVE")
+    if intent.book == "main":
+        if intent.strategy_status != "ACTIVE":
+            reasons.append("STRATEGY_NOT_ACTIVE")
+    elif intent.book == "shadow":
+        if intent.strategy_status not in ("ACTIVE", "CANDIDATE"):
+            reasons.append("STRATEGY_NOT_ELIGIBLE")
+    else:
+        reasons.append("BAD_BOOK")
     if not intent.token_eligible:
         reasons.append("TOKEN_NOT_ELIGIBLE")
     if not intent.security_known:

@@ -1,10 +1,17 @@
-"""CLI: python -m autotrade collect --data-dir DIR"""
+"""CLI.
+python -m autotrade collect      --data-dir DIR   market data only
+python -m autotrade run          --data-dir DIR   collector + paper-trading engine (shadow book)
+python -m autotrade status       --data-dir DIR   equity, positions, trades
+python -m autotrade sign-interim --data-dir DIR --operator NAME --note TEXT   (OPERATOR ACTION)
+"""
 
 from __future__ import annotations
 
 import argparse
 import logging
+import sqlite3
 import sys
+import time
 from pathlib import Path
 
 from autotrade.collector.loop import Collector, CollectorConfig
@@ -13,37 +20,136 @@ from autotrade.providers.sources import DEFAULT_PACING, RPC_DEFAULT
 from autotrade.storage.db import connect
 from autotrade.storage.market import MARKET_MIGRATIONS
 from autotrade.storage.migrate import apply_migrations
+from autotrade.storage.migrations import MIGRATIONS
+
+log = logging.getLogger("autotrade")
+
+
+def _now_ms() -> int:
+    return time.time_ns() // 1_000_000
+
+
+def _open(data_dir: Path) -> tuple[sqlite3.Connection, sqlite3.Connection]:
+    data_dir.mkdir(parents=True, exist_ok=True)
+    core = connect(data_dir / "core.db")
+    apply_migrations(core, MIGRATIONS)
+    market = connect(data_dir / "market.db")
+    apply_migrations(market, MARKET_MIGRATIONS)
+    return core, market
+
+
+def _logging(data_dir: Path, name: str) -> None:
+    data_dir.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(name)s %(message)s",
+        handlers=[logging.StreamHandler(sys.stdout), logging.FileHandler(data_dir / f"{name}.log")],
+    )
+
+
+def cmd_collect(a: argparse.Namespace) -> int:
+    _logging(a.data_dir, "collector")
+    _, market = _open(a.data_dir)
+    col = Collector(market, HttpClient(DEFAULT_PACING), CollectorConfig(rpc_url=a.rpc_url))
+    if a.once:
+        col.discover()
+        log.info("once %s", col.poll(_now_ms()))
+        return 0
+    try:
+        col.run_forever()
+    except KeyboardInterrupt:
+        log.info("stopped")
+    return 0
+
+
+def cmd_run(a: argparse.Namespace) -> int:
+    from autotrade.engine.paper import PaperEngine, ensure_funded
+
+    _logging(a.data_dir, "engine")
+    core, market = _open(a.data_dir)
+    ensure_funded(core, _now_ms())
+    col = Collector(market, HttpClient(DEFAULT_PACING), CollectorConfig(rpc_url=a.rpc_url))
+    eng = PaperEngine(core, market, col)
+    next_sweep = 0.0
+    try:
+        while True:
+            t0 = time.monotonic()
+            if t0 >= next_sweep:
+                log.info("sweep new=%d poll=%s", col.discover(), col.poll(_now_ms()))
+                next_sweep = time.monotonic() + a.sweep_every
+            rep = eng.cycle()
+            log.info("cycle %s", rep)
+            if rep.params_status == "PROVISIONAL":
+                log.warning("OBSERVE-ONLY: no operator-signed risk set; run `sign-interim` to enable paper entries")
+            if a.once:
+                return 0
+            time.sleep(max(0.0, a.every - (time.monotonic() - t0)))
+    except KeyboardInterrupt:
+        log.info("stopped")
+    return 0
+
+
+def cmd_status(a: argparse.Namespace) -> int:
+    from autotrade.ledger.ledger import Ledger
+    from autotrade.positions.view import open_positions
+    from autotrade.risk.engine import RiskStore
+    from autotrade.risk.registry import active_params
+
+    core, _ = _open(a.data_dir)
+    led = Ledger(core)
+    usd = 1_000_000
+    p = active_params(core)
+    last = core.execute(
+        "SELECT at_ms, equity_usd_micro, marks_complete FROM equity_mark ORDER BY id DESC LIMIT 1"
+    ).fetchone()
+    fills = core.execute("SELECT side, COUNT(*) FROM paper_fill GROUP BY side").fetchall()
+    print(f"risk set:      {p.version} [{p.status}]")
+    print(f"breakers:      {sorted(RiskStore(core).active_breakers()) or 'none'}")
+    print(f"cash:          {led.balance('CASH_USD') / usd:.6f} USD")
+    if last:
+        print(f"equity:        {last[1] / usd:.6f} USD (marks complete={bool(last[2])})")
+    print(f"realized pnl:  {-led.balance('REALIZED_PNL') / usd:.6f} USD (gross, before fees)")
+    print(f"fees paid:     {led.balance('FEES_EXPENSE') / usd:.6f} USD")
+    print(f"fills:         {dict(fills)}")
+    print(f"open:          {open_positions(core)}")
+    led.verify()
+    print("ledger:        verified")
+    return 0
+
+
+def cmd_sign_interim(a: argparse.Namespace) -> int:
+    from autotrade.risk.registry import operator_sign_interim
+
+    core, _ = _open(a.data_dir)
+    print("You are signing the PROVISIONAL risk register values as an INTERIM set for PAPER trading.")
+    print("This does not approve them as policy. Type SIGN to continue: ", end="", flush=True)
+    if input().strip() != "SIGN":
+        print("aborted")
+        return 1
+    core.execute("BEGIN IMMEDIATE")
+    p = operator_sign_interim(core, a.operator, a.note, _now_ms())
+    core.execute("COMMIT")
+    print(f"signed {p.version} by {a.operator}")
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="autotrade")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    c = sub.add_parser("collect", help="run market data collector (paper only, read-only network)")
-    c.add_argument("--data-dir", type=Path, default=Path("data"))
-    c.add_argument("--rpc-url", default=RPC_DEFAULT)
-    c.add_argument("--once", action="store_true", help="one discovery + one poll, then exit")
+    for name in ("collect", "run", "status", "sign-interim"):
+        s = sub.add_parser(name)
+        s.add_argument("--data-dir", type=Path, default=Path("data"))
+        if name in ("collect", "run"):
+            s.add_argument("--rpc-url", default=RPC_DEFAULT)
+            s.add_argument("--once", action="store_true")
+        if name == "run":
+            s.add_argument("--every", type=float, default=15.0, help="engine cycle seconds")
+            s.add_argument("--sweep-every", type=float, default=120.0, help="wide discovery/poll seconds")
+        if name == "sign-interim":
+            s.add_argument("--operator", required=True)
+            s.add_argument("--note", required=True)
     a = ap.parse_args(argv)
-
-    a.data_dir.mkdir(parents=True, exist_ok=True)
-    logging.basicConfig(
-        level=logging.INFO,
-        format="%(asctime)s %(levelname)s %(name)s %(message)s",
-        handlers=[logging.StreamHandler(sys.stdout), logging.FileHandler(a.data_dir / "collector.log")],
-    )
-    conn = connect(a.data_dir / "market.db")
-    apply_migrations(conn, MARKET_MIGRATIONS)
-    col = Collector(conn, HttpClient(DEFAULT_PACING), CollectorConfig(rpc_url=a.rpc_url))
-    if a.once:
-        col.discover()
-        import time
-
-        logging.getLogger("autotrade").info("once %s", col.poll(time.time_ns() // 1_000_000))
-        return 0
-    try:
-        col.run_forever()
-    except KeyboardInterrupt:
-        logging.getLogger("autotrade").info("stopped")
-    return 0
+    return {"collect": cmd_collect, "run": cmd_run, "status": cmd_status, "sign-interim": cmd_sign_interim}[a.cmd](a)
 
 
 if __name__ == "__main__":

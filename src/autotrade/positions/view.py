@@ -81,3 +81,42 @@ def consecutive_losses(conn: sqlite3.Connection) -> int:
         else:
             break
     return n
+
+
+def position_cost(conn: sqlite3.Connection, mint: str) -> tuple[int, int] | None:
+    """(cost incl. buy fees for the held qty, buy filled_at_ms) from the latest BUY; None if flat."""
+    held = position_qty(conn, mint)
+    if held <= 0:
+        return None
+    r = conn.execute(
+        "SELECT qty_delta, gross_usd_micro + network_fee_usd_micro, filled_at_ms FROM paper_fill"
+        " WHERE side='BUY' AND mint=? ORDER BY filled_at_ms DESC, rowid DESC LIMIT 1",
+        (mint,),
+    ).fetchone()
+    if r is None:
+        raise ValueError(f"position {mint!r} without buy fill")
+    return mul_div_half_even(int(r[1]), held, int(r[0])), int(r[2])
+
+
+def cooldowns(conn: sqlite3.Connection, cooldown_ms: int) -> dict[str, int]:
+    """RP-12: cooldown after any exit, per mint."""
+    rows = conn.execute("SELECT mint, MAX(filled_at_ms) FROM paper_fill WHERE side='SELL' GROUP BY mint").fetchall()
+    return {str(m): int(t) + cooldown_ms for m, t in rows}
+
+
+def record_equity(conn: sqlite3.Connection, at_ms: int, equity_micro: int, cash_micro: int, complete: bool) -> None:
+    conn.execute(
+        "INSERT INTO equity_mark(at_ms,equity_usd_micro,cash_usd_micro,marks_complete) VALUES(?,?,?,?)",
+        (at_ms, equity_micro, cash_micro, int(complete)),
+    )
+
+
+def day_start_and_peak(conn: sqlite3.Connection, now_ms: int) -> tuple[int | None, int | None]:
+    """Start-of-UTC-day equity (first complete mark of the day) and peak equity (complete marks only)."""
+    day0 = now_ms - now_ms % 86_400_000
+    sod = conn.execute(
+        "SELECT equity_usd_micro FROM equity_mark WHERE at_ms>=? AND marks_complete=1 ORDER BY at_ms, id LIMIT 1",
+        (day0,),
+    ).fetchone()
+    peak = conn.execute("SELECT MAX(equity_usd_micro) FROM equity_mark WHERE marks_complete=1").fetchone()
+    return (None if sod is None else int(sod[0]), None if peak is None or peak[0] is None else int(peak[0]))
