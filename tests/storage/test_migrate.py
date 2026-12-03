@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 from autotrade.storage.db import connect
-from autotrade.storage.migrate import MigrationError, Migration, apply_migrations, current_version
+from autotrade.storage.migrate import Migration, MigrationError, apply_migrations, current_version
 
 
 def m(v, sql):

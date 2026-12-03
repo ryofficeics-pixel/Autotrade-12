@@ -1,4 +1,5 @@
 """Ordered migration list. Append only; never edit an applied migration."""
+
 from .migrate import Migration
 
 _M1 = """

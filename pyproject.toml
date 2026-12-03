@@ -11,3 +11,64 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[project.optional-dependencies]
+dev = [
+  "ruff==0.8.4",
+  "mypy==1.13.0",
+  "pytest==9.0.3",
+  "hypothesis==6.122.3",
+  "import-linter==2.1",
+  "pip-audit==2.7.3",
+]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM"]
+ignore = ["S101", "UP038"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "E501", "E741"]
+"src/autotrade/storage/migrations.py" = ["E501"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+mypy_path = "src"
+packages = ["autotrade"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]
+filterwarnings = ["ignore::ResourceWarning"]
+
+[tool.importlinter]
+root_package = "autotrade"
+
+[[tool.importlinter.contracts]]
+name = "core imports nothing internal"
+type = "forbidden"
+source_modules = ["autotrade.core"]
+forbidden_modules = ["autotrade.storage", "autotrade.ledger", "autotrade.risk", "autotrade.broker", "autotrade.positions", "autotrade.marketstate"]
+
+[[tool.importlinter.contracts]]
+name = "risk independent of strategy and broker (INV-03)"
+type = "forbidden"
+source_modules = ["autotrade.risk"]
+forbidden_modules = ["autotrade.broker", "autotrade.strategy"]
+
+[[tool.importlinter.contracts]]
+name = "ledger depends only on core/storage"
+type = "forbidden"
+source_modules = ["autotrade.ledger"]
+forbidden_modules = ["autotrade.risk", "autotrade.broker", "autotrade.positions", "autotrade.marketstate"]
+
+[[tool.importlinter.contracts]]
+name = "storage has no business modules"
+type = "forbidden"
+source_modules = ["autotrade.storage"]
+forbidden_modules = ["autotrade.ledger", "autotrade.risk", "autotrade.broker", "autotrade.positions", "autotrade.marketstate"]

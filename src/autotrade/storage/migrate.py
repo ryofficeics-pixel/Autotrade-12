@@ -1,4 +1,5 @@
 """Forward-only, versioned migrations with checksum verification (no silent schema change)."""
+
 from __future__ import annotations
 
 import hashlib
@@ -6,6 +7,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from autotrade.core.errors import AutotradeError
+from autotrade.storage.db import scalar_int
 
 
 class MigrationError(AutotradeError):
@@ -31,7 +33,7 @@ _DDL = (
 
 def current_version(c: sqlite3.Connection) -> int:
     c.execute(_DDL)
-    return c.execute("SELECT COALESCE(MAX(version),0) FROM schema_version").fetchone()[0]
+    return scalar_int(c, "SELECT COALESCE(MAX(version),0) FROM schema_version")
 
 
 def _validate(ms: list[Migration]) -> None:

@@ -1,6 +1,7 @@
 """Versioned risk parameter sets (docs/TRADING/RISK_POLICY.md). Values below are PROVISIONAL:
 they mirror the register and are NOT policy (AGENTS.md rule 10). Main book requires APPROVED
 or INTERIM_SIGNED status, set only by an operator action outside agent code."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -12,25 +13,25 @@ STATUSES = ("PROVISIONAL", "INTERIM_SIGNED", "APPROVED")
 class RiskParams:
     version: str
     status: str
-    risk_per_trade_bps: int        # RP-01
-    max_positions: int             # RP-02
-    max_alloc_bps: int             # RP-03
-    max_exposure_bps: int          # RP-04
-    daily_loss_bps: int            # RP-05
-    max_drawdown_bps: int          # RP-06
-    min_liquidity_usd_micro: int   # RP-07
-    max_order_liq_bps: int         # RP-08
-    max_impact_bps: int            # RP-09
-    max_consecutive_losses: int    # RP-10
-    entry_max_age_ms_short: int    # FT-1/FT-3
-    entry_max_age_ms_extended: int # FT-2/FT-3
-    unknown_source_max_age_ms: int # SOURCE_TS_UNKNOWN stricter limit (no doc value; PROVISIONAL)
-    exit_max_age_ms: int           # FT-4
-    mark_max_age_ms: int           # FT-5
-    cooldown_ms: int               # RP-12
-    min_notional_usd_micro: int    # RP-14
-    decision_ttl_ms: int           # ORDER_LIFECYCLE RISK_APPROVED TTL
-    network_fee_usd_micro: int     # FEES_SLIPPAGE_LIQUIDITY #4 (no doc value; PROVISIONAL)
+    risk_per_trade_bps: int  # RP-01
+    max_positions: int  # RP-02
+    max_alloc_bps: int  # RP-03
+    max_exposure_bps: int  # RP-04
+    daily_loss_bps: int  # RP-05
+    max_drawdown_bps: int  # RP-06
+    min_liquidity_usd_micro: int  # RP-07
+    max_order_liq_bps: int  # RP-08
+    max_impact_bps: int  # RP-09
+    max_consecutive_losses: int  # RP-10
+    entry_max_age_ms_short: int  # FT-1/FT-3
+    entry_max_age_ms_extended: int  # FT-2/FT-3
+    unknown_source_max_age_ms: int  # SOURCE_TS_UNKNOWN stricter limit (no doc value; PROVISIONAL)
+    exit_max_age_ms: int  # FT-4
+    mark_max_age_ms: int  # FT-5
+    cooldown_ms: int  # RP-12
+    min_notional_usd_micro: int  # RP-14
+    decision_ttl_ms: int  # ORDER_LIFECYCLE RISK_APPROVED TTL
+    network_fee_usd_micro: int  # FEES_SLIPPAGE_LIQUIDITY #4 (no doc value; PROVISIONAL)
 
     def __post_init__(self) -> None:
         if self.status not in STATUSES:
@@ -40,8 +41,15 @@ class RiskParams:
                 continue
             if type(v) is not int or v < 0:
                 raise ValueError(f"{k} must be non-negative int")
-        for k in ("risk_per_trade_bps", "max_alloc_bps", "max_exposure_bps", "daily_loss_bps",
-                  "max_drawdown_bps", "max_order_liq_bps", "max_impact_bps"):
+        for k in (
+            "risk_per_trade_bps",
+            "max_alloc_bps",
+            "max_exposure_bps",
+            "daily_loss_bps",
+            "max_drawdown_bps",
+            "max_order_liq_bps",
+            "max_impact_bps",
+        ):
             if getattr(self, k) > 10_000:
                 raise ValueError(f"{k} > 10000 bps")
         if self.max_impact_bps >= 10_000:

@@ -81,7 +81,7 @@ class TestBroker(unittest.TestCase):
         c, l = funded()
         b = broker(c, l)
         d = approve_buy(c)
-        f = b.execute(d.decision_id, snap(), NOW)
+        b.execute(d.decision_id, snap(), NOW)
         held = position_qty(c, "M1")
         # partial exit then full exit
         x1 = evaluate_exit(ExitIntent("x1", "M1", "P1", held // 3, "s"), held, P, NOW + 1)
@@ -121,7 +121,12 @@ class TestBroker(unittest.TestCase):
 
 class TestNoSigning(unittest.TestCase):
     def test_inv13_no_wallet_or_network_code(self):
-        import pathlib, re
-        bad = re.compile(r"\b(solana|solders|keypair|private_key|sign_transaction|send_transaction|requests|httpx|urllib|socket)\b", re.I)
+        import pathlib
+        import re
+
+        bad = re.compile(
+            r"\b(solana|solders|keypair|private_key|sign_transaction|send_transaction|requests|httpx|urllib|socket)\b",
+            re.I,
+        )
         for f in pathlib.Path("src/autotrade").rglob("*.py"):
             self.assertIsNone(bad.search(f.read_text()), str(f))

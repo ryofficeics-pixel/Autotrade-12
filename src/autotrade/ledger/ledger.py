@@ -1,5 +1,6 @@
 """Double-entry ledger. Signed micro-USD, debit positive; every posting sums to zero.
 Time is epoch-ms UTC integer (provider timestamps stored separately)."""
+
 from __future__ import annotations
 
 import hashlib
@@ -8,6 +9,7 @@ import sqlite3
 from dataclasses import dataclass
 
 from autotrade.core.errors import AutotradeError
+from autotrade.storage.db import scalar_int
 
 FIXED_ACCOUNTS = frozenset(
     {"CASH_USD", "FEES_EXPENSE", "REALIZED_PNL", "UNREALIZED_PNL_ADJ", "EQUITY_CAPITAL", "WRITE_OFF", "ROUNDING"}
@@ -91,9 +93,7 @@ class Ledger:
         return True
 
     def balance(self, account: str) -> int:
-        return self._c.execute(
-            "SELECT COALESCE(SUM(amount_micro),0) FROM ledger_entry WHERE account=?", (account,)
-        ).fetchone()[0]
+        return scalar_int(self._c, "SELECT COALESCE(SUM(amount_micro),0) FROM ledger_entry WHERE account=?", (account,))
 
     def verify(self) -> None:
         """Σ entries = 0 overall and per posting; cash >= 0; no position negative."""

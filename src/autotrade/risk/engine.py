@@ -1,5 +1,6 @@
 """Risk engine. Independent of strategy code (INV-03). Pure evaluation + append-only persistence.
 Can only reject or shrink; never forced to accept."""
+
 from __future__ import annotations
 
 import json
@@ -42,12 +43,12 @@ class EntryIntent:
     intent_id: str
     mint: str
     pool_id: str
-    profile: str              # 'short' | 'extended'
+    profile: str  # 'short' | 'extended'
     stop_distance_bps: int
     strategy_version: str
-    strategy_status: str      # must be ACTIVE for main book
-    token_eligible: bool      # STRATEGY_ELIGIBLE from screening/identity
-    security_known: bool      # INV-06: unknown ⇒ not eligible
+    strategy_status: str  # must be ACTIVE for main book
+    token_eligible: bool  # STRATEGY_ELIGIBLE from screening/identity
+    security_known: bool  # INV-06: unknown ⇒ not eligible
     quote_allowed: bool
 
 
@@ -227,9 +228,22 @@ class RiskStore:
                 "INSERT INTO risk_decision(decision_id,intent_id,side,mint,pool_id,status,size_usd_micro,sell_qty,"
                 "reasons,params_version,strategy_version,data_refs,decided_at_ms,expires_at_ms)"
                 " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                (d.decision_id, d.intent_id, d.side, d.mint, d.pool_id, d.status, d.size_usd_micro, d.sell_qty,
-                 json.dumps(list(d.reasons)), d.params_version, d.strategy_version, json.dumps(list(d.data_refs)),
-                 d.decided_at_ms, d.expires_at_ms),
+                (
+                    d.decision_id,
+                    d.intent_id,
+                    d.side,
+                    d.mint,
+                    d.pool_id,
+                    d.status,
+                    d.size_usd_micro,
+                    d.sell_qty,
+                    json.dumps(list(d.reasons)),
+                    d.params_version,
+                    d.strategy_version,
+                    json.dumps(list(d.data_refs)),
+                    d.decided_at_ms,
+                    d.expires_at_ms,
+                ),
             )
             self._c.execute("COMMIT")
         except sqlite3.Error as e:

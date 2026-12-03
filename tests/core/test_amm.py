@@ -1,7 +1,13 @@
 import unittest
 
-from autotrade.core.amm import (buy_impact_bps, buy_tokens_out, executable_sell_value, lp_fee,
-                                max_buy_for_impact, sell_usd_out)
+from autotrade.core.amm import (
+    buy_impact_bps,
+    buy_tokens_out,
+    executable_sell_value,
+    lp_fee,
+    max_buy_for_impact,
+    sell_usd_out,
+)
 
 
 class TestAmm(unittest.TestCase):

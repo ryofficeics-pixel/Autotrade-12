@@ -80,8 +80,18 @@ class TestLedger(unittest.TestCase):
     def test_trade_roundtrip(self):
         c, l = mk()
         l.post("dep", 1, "m", DEPOSIT)
-        l.post("buy1", 2, "buy", [Entry("POSITION:MintA", 40_000_000), Entry("FEES_EXPENSE", 100_000), Entry("CASH_USD", -40_100_000)])
-        l.post("sell1", 3, "sell", [Entry("CASH_USD", 45_000_000), Entry("POSITION:MintA", -40_000_000), Entry("REALIZED_PNL", -5_000_000)])
+        l.post(
+            "buy1",
+            2,
+            "buy",
+            [Entry("POSITION:MintA", 40_000_000), Entry("FEES_EXPENSE", 100_000), Entry("CASH_USD", -40_100_000)],
+        )
+        l.post(
+            "sell1",
+            3,
+            "sell",
+            [Entry("CASH_USD", 45_000_000), Entry("POSITION:MintA", -40_000_000), Entry("REALIZED_PNL", -5_000_000)],
+        )
         l.verify()
         self.assertEqual(l.balance("POSITION:MintA"), 0)
         self.assertEqual(l.balance("CASH_USD"), 104_900_000)

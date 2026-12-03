@@ -2,9 +2,16 @@ import sqlite3
 import unittest
 from dataclasses import replace
 
-from autotrade.risk.engine import (BREAKER_DAILY_LOSS, BREAKER_DRAWDOWN, ExitIntent, RiskError, RiskStore,
-                                   evaluate_entry, evaluate_exit)
-from autotrade.risk.params import PROVISIONAL_DEFAULTS, RiskParams
+from autotrade.risk.engine import (
+    BREAKER_DAILY_LOSS,
+    BREAKER_DRAWDOWN,
+    ExitIntent,
+    RiskError,
+    RiskStore,
+    evaluate_entry,
+    evaluate_exit,
+)
+from autotrade.risk.params import PROVISIONAL_DEFAULTS
 from tests.helpers import NOW, TEST_PARAMS, USD, acct, db, intent, snap
 
 
@@ -63,8 +70,14 @@ class TestEntry(unittest.TestCase):
         self.assertEqual(d.size_usd_micro, 5 * USD)
 
     def test_impact_limit_shrinks(self):
-        p = replace(TEST_PARAMS, max_order_liq_bps=10_000, min_liquidity_usd_micro=0, max_alloc_bps=10_000,
-                    risk_per_trade_bps=10_000, max_exposure_bps=10_000)
+        p = replace(
+            TEST_PARAMS,
+            max_order_liq_bps=10_000,
+            min_liquidity_usd_micro=0,
+            max_alloc_bps=10_000,
+            risk_per_trade_bps=10_000,
+            max_exposure_bps=10_000,
+        )
         d = ev(s=snap(reserve_usd_micro=100 * USD), p=p, i=intent(stop_distance_bps=10_000))
         self.assertLessEqual(d.size_usd_micro, 100 * USD * 300 // 9_700)
 
@@ -113,7 +126,9 @@ class TestStore(unittest.TestCase):
             c.execute("DELETE FROM breaker_event")
 
     def test_risk_does_not_import_strategy_or_broker(self):
-        import ast, pathlib
+        import ast
+        import pathlib
+
         for f in pathlib.Path("src/autotrade/risk").glob("*.py"):
             for node in ast.walk(ast.parse(f.read_text())):
                 if isinstance(node, (ast.Import, ast.ImportFrom)):

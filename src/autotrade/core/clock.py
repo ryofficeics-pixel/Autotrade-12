@@ -1,8 +1,9 @@
 """Injected clocks. Domain code must never call datetime.now() (CODING_STANDARDS)."""
+
 from __future__ import annotations
 
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from typing import Protocol
 
 from .errors import ClockError
@@ -19,7 +20,7 @@ class SystemClock:
         self._last: datetime | None = None
 
     def now(self) -> datetime:
-        t = datetime.fromtimestamp(time.time(), tz=timezone.utc)
+        t = datetime.fromtimestamp(time.time(), tz=UTC)
         if self._last is not None and t < self._last:
             raise ClockError(f"backward clock jump: {self._last.isoformat()} -> {t.isoformat()}")
         self._last = t

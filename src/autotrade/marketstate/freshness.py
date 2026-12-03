@@ -1,4 +1,5 @@
 """Use-time freshness (docs/DATA/PROVENANCE_AND_FRESHNESS.md). Older of fetch/source age governs."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -7,6 +8,7 @@ from dataclasses import dataclass
 @dataclass(frozen=True)
 class PoolSnapshot:
     """Verified pool state. Reserves: USD side in micro-USD, token side in base units."""
+
     snapshot_id: str
     pool_id: str
     mint: str

@@ -1,5 +1,6 @@
 """Paper broker. The only creator of fills. No wallet, keys, signing or network (INV-13).
 Fill + ledger posting in one transaction; one fill per approved decision (INV-02, INV-10)."""
+
 from __future__ import annotations
 
 import json
@@ -11,6 +12,7 @@ from autotrade.core.errors import AutotradeError
 from autotrade.core.money import mul_div_half_even
 from autotrade.ledger.ledger import Entry, Ledger, LedgerError
 from autotrade.marketstate.freshness import PoolSnapshot, is_fresh
+from autotrade.storage.db import scalar_int
 
 MODEL_VERSION = "cp-v0-provisional"  # OD-09: calibrate in Phase 2
 
@@ -85,8 +87,20 @@ class PaperBroker:
                 "INSERT INTO paper_fill(fill_id,decision_id,side,mint,pool_id,qty_delta,gross_usd_micro,"
                 "lp_fee_usd_micro,network_fee_usd_micro,model_version,data_refs,filled_at_ms)"
                 " VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
-                (fid, decision_id, side, mint, pool_id, fill.qty_delta, fill.gross_usd_micro, fill.lp_fee_usd_micro,
-                 nf, MODEL_VERSION, json.dumps([snap.snapshot_id]), now_ms),
+                (
+                    fid,
+                    decision_id,
+                    side,
+                    mint,
+                    pool_id,
+                    fill.qty_delta,
+                    fill.gross_usd_micro,
+                    fill.lp_fee_usd_micro,
+                    nf,
+                    MODEL_VERSION,
+                    json.dumps([snap.snapshot_id]),
+                    now_ms,
+                ),
             )
             self._l.post_in_tx(fid, now_ms, f"{side} {mint} via {pool_id}", entries)
             self._c.execute("COMMIT")
@@ -99,7 +113,7 @@ class PaperBroker:
         return fill
 
     def _qty(self, mint: str) -> int:
-        return self._c.execute("SELECT COALESCE(SUM(qty_delta),0) FROM paper_fill WHERE mint=?", (mint,)).fetchone()[0]
+        return scalar_int(self._c, "SELECT COALESCE(SUM(qty_delta),0) FROM paper_fill WHERE mint=?", (mint,))
 
     def _existing(self, decision_id: str) -> Fill | None:
         r = self._c.execute(

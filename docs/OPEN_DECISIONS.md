@@ -30,4 +30,3 @@ Operator stated in session: "I approve everything … say yes to everything." Ap
 - Partial fills unsupported (broker rejects orders above liquidity fraction).
 - Degraded-exit rule, write-offs, start-of-day/peak equity persistence, cooldown tracking not implemented.
 - No pre-migration backup / integrity_check; single DB (no core/market split yet).
-- ruff/mypy not wired (would add dev deps; needs integration approval record).

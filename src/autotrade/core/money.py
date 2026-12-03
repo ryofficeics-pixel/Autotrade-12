@@ -1,4 +1,5 @@
 """USD money as integer micro-USD. Floats are rejected (docs/TRADING/ACCOUNTING_AND_PNL.md)."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ class UsdMicro:
             raise MoneyError(f"micro must be int, got {type(self.micro).__name__}")
 
     @classmethod
-    def from_str(cls, s: str) -> "UsdMicro":
+    def from_str(cls, s: str) -> UsdMicro:
         """Parse exact decimal USD; more than 6 fractional digits is an error (no silent rounding)."""
         if not isinstance(s, str):
             raise MoneyError("from_str requires str")
@@ -33,17 +34,17 @@ class UsdMicro:
             raise MoneyError(f"sub-micro precision: {s!r}")
         return cls(int(scaled))
 
-    def __add__(self, o: "UsdMicro") -> "UsdMicro":
+    def __add__(self, o: UsdMicro) -> UsdMicro:
         if not isinstance(o, UsdMicro):
             return NotImplemented
         return UsdMicro(self.micro + o.micro)
 
-    def __sub__(self, o: "UsdMicro") -> "UsdMicro":
+    def __sub__(self, o: UsdMicro) -> UsdMicro:
         if not isinstance(o, UsdMicro):
             return NotImplemented
         return UsdMicro(self.micro - o.micro)
 
-    def __neg__(self) -> "UsdMicro":
+    def __neg__(self) -> UsdMicro:
         return UsdMicro(-self.micro)
 
     def __str__(self) -> str:

@@ -1,4 +1,5 @@
 """Position and account views derived only from fills + ledger (INV-10: no separate PnL counters)."""
+
 from __future__ import annotations
 
 import sqlite3
@@ -6,10 +7,11 @@ import sqlite3
 from autotrade.core.amm import executable_sell_value
 from autotrade.ledger.ledger import Ledger
 from autotrade.marketstate.freshness import PoolSnapshot, is_fresh
+from autotrade.storage.db import scalar_int
 
 
 def position_qty(conn: sqlite3.Connection, mint: str) -> int:
-    return conn.execute("SELECT COALESCE(SUM(qty_delta),0) FROM paper_fill WHERE mint=?", (mint,)).fetchone()[0]
+    return scalar_int(conn, "SELECT COALESCE(SUM(qty_delta),0) FROM paper_fill WHERE mint=?", (mint,))
 
 
 def open_positions(conn: sqlite3.Connection) -> dict[str, int]:

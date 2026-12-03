@@ -1,7 +1,7 @@
 """Constant-product AMM math (pure). Shared by risk sizing and broker fill model.
 All rounding is against the trader (pessimistic)."""
-from __future__ import annotations
 
+from __future__ import annotations
 
 
 def ceil_div(a: int, b: int) -> int:
