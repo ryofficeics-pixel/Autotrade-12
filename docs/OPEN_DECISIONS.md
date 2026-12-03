@@ -30,6 +30,7 @@ Operator stated in session: "I approve everything … say yes to everything." Ap
 - Partial fills unsupported (broker rejects orders above liquidity fraction).
 - Backtest finding (2026-12-03, fixed): CONSECUTIVE_LOSSES could never clear (streak reset only on a win, which a halt prevents). Streak now counts from the last operator resume; `resume-breaker` CLI added.
 - Backtest tool: research only; survivorship-biased universe (pools listed today), liquidity proxied, txns filter off. Never readiness evidence.
+- Backtest result (2026-12-03, 2026-06-06..12-03, 123 of 150 pools, 2.44M 5-min candles): strict −4.0 % (7 trades, 0 wins, halted 06-07); daily breaker resume −20.7 % (62 trades, 21 % win, 0 take-profits, drawdown halt in June). strat.momentum@1 shows no edge on this data; do not promote. Survivorship and liquidity-proxy caveats apply.
 - Degraded-exit rule and write-offs not implemented (engine holds a position when no fresh mark; no STUCK handling yet).
 - DEX fee unknown from providers: flat 100 bps assumed (PROVISIONAL, pessimistic). Jupiter liquidity treated as one-sided (~½ DEX Screener pool total, observed 2026-12-03).
 - Providers give no source timestamps ⇒ SOURCE_TS_UNKNOWN 5 s limit governs every entry (engine fetches then decides immediately).
