@@ -51,13 +51,16 @@ def equity(ledger: Ledger, marks: dict[str, int]) -> int:
     return ledger.balance("CASH_USD") + sum(marks.values())
 
 
-def consecutive_losses(conn: sqlite3.Connection) -> int:
+def consecutive_losses(conn: sqlite3.Connection, since_ms: int | None = None) -> int:
     """Trailing count of losing exits, newest first, across mints. An exit loses when its cash
     proceeds are below its share of the full buy cost (gross + all buy fees). Positions are
-    single-lot (no averaging down), so the cost comes from the latest BUY of that mint before it."""
+    single-lot (no averaging down), so the cost comes from the latest BUY of that mint before it.
+    since_ms: count only exits after an operator resume of the breaker (otherwise a resume re-trips at
+    once, because a tripped breaker blocks the winning trade that would end the streak)."""
     sells = conn.execute(
-        "SELECT fill_id, mint, -qty_delta, filled_at_ms, rowid FROM paper_fill WHERE side='SELL' "
-        "ORDER BY filled_at_ms DESC, rowid DESC"
+        "SELECT fill_id, mint, -qty_delta, filled_at_ms, rowid FROM paper_fill WHERE side='SELL' AND filled_at_ms > ? "
+        "ORDER BY filled_at_ms DESC, rowid DESC",
+        (-1 if since_ms is None else since_ms,),
     ).fetchall()
     n = 0
     for fid, mint, qty, at_ms, rid in sells:

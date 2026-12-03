@@ -24,7 +24,15 @@ from autotrade.positions.view import (
     position_cost,
     record_equity,
 )
-from autotrade.risk.engine import AccountState, EntryIntent, ExitIntent, RiskStore, evaluate_entry, evaluate_exit
+from autotrade.risk.engine import (
+    BREAKER_CONSEC_LOSSES,
+    AccountState,
+    EntryIntent,
+    ExitIntent,
+    RiskStore,
+    evaluate_entry,
+    evaluate_exit,
+)
 from autotrade.risk.params import RiskParams
 from autotrade.risk.registry import active_params
 from autotrade.storage.market import price_at_or_before, screening_candidates
@@ -119,7 +127,7 @@ class PaperEngine:
             open_mints=frozenset(held),
             start_of_day_equity_usd_micro=sod if sod is not None else eq,
             peak_equity_usd_micro=max(peak or eq, eq),
-            consecutive_losses=consecutive_losses(self._core),
+            consecutive_losses=consecutive_losses(self._core, self._risk.last_resume_ms(BREAKER_CONSEC_LOSSES)),
             marks_complete=complete,
             cooldown_until_ms=cooldowns(self._core, p.cooldown_ms),
         )

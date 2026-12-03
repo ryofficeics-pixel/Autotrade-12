@@ -115,3 +115,29 @@ class TestAudit(unittest.TestCase):
         self.assertTrue(host_allowed("localhost:8765", 8765))
         self.assertFalse(host_allowed("evil.example:8765", 8765))
         self.assertFalse(host_allowed(None, 8765))
+
+
+class ConsecutiveLossDeadlockTest(unittest.TestCase):
+    """Audit (backtest): the loss streak only reset on a win, but a tripped breaker blocks all entries,
+    so an operator resume re-tripped immediately (permanent halt). Streak now restarts at the resume."""
+
+    def test_resume_restarts_streak(self) -> None:
+        from autotrade.positions.view import consecutive_losses, position_qty
+        from autotrade.risk.engine import BREAKER_CONSEC_LOSSES, ExitIntent, RiskStore, evaluate_exit
+        from tests.broker.test_paper import approve_buy
+        from tests.helpers import broker, funded
+
+        c, led = funded()
+        b = broker(c, led)
+        rs = RiskStore(c)
+        b.execute(approve_buy(c).decision_id, snap(), NOW)
+        held = position_qty(c, "M1")
+        x = evaluate_exit(ExitIntent("x", "M1", "P1", held, "s"), held, TEST_PARAMS, NOW + 1)
+        rs.record(x)
+        b.execute(x.decision_id, snap(), NOW + 1)
+        self.assertEqual(consecutive_losses(c), 1)
+        rs.trip(BREAKER_CONSEC_LOSSES, "streak", "risk_engine", NOW + 2)
+        rs.resume(BREAKER_CONSEC_LOSSES, "op", "reviewed", NOW + 3)
+        self.assertEqual(rs.last_resume_ms(BREAKER_CONSEC_LOSSES), NOW + 3)
+        self.assertEqual(consecutive_losses(c, since_ms=NOW + 3), 0)
+        self.assertEqual(consecutive_losses(c, since_ms=NOW), 1)
