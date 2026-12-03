@@ -2,6 +2,8 @@
 python -m autotrade collect      --data-dir DIR   market data only
 python -m autotrade run          --data-dir DIR   collector + paper-trading engine (shadow book)
 python -m autotrade status       --data-dir DIR   equity, positions, trades
+python -m autotrade backtest-fetch --data-dir DIR [--pages N]   download 180 d of 5-min candles
+python -m autotrade backtest       --data-dir DIR   replay strat.momentum@1 (research only)
 python -m autotrade sign-interim --data-dir DIR --operator NAME --note TEXT   (OPERATOR ACTION)
 """
 
@@ -146,6 +148,39 @@ def cmd_sign_interim(a: argparse.Namespace) -> int:
     return 0
 
 
+def _bt_open(data_dir: Path) -> sqlite3.Connection:
+    from autotrade.backtest.data import BACKTEST_MIGRATIONS
+
+    data_dir.mkdir(parents=True, exist_ok=True)
+    c = connect(data_dir / "backtest.db")
+    apply_migrations(c, BACKTEST_MIGRATIONS)
+    return c
+
+
+def cmd_backtest_fetch(a: argparse.Namespace) -> int:
+    from autotrade.backtest.data import fetch_candles, fetch_universe
+    from autotrade.providers.sources import GECKO_PACING
+    from autotrade.strategy.momentum import PARAMS
+
+    _logging(a.data_dir, "backtest")
+    c = _bt_open(a.data_dir)
+    http = HttpClient(GECKO_PACING, timeout_s=20.0, max_retries=5)
+    log.info("universe pools=%d", fetch_universe(c, http, a.pages, PARAMS.min_liquidity_usd_micro))
+    now = _now_ms()
+    pools = [r[0] for r in c.execute("SELECT pool FROM bt_pool ORDER BY reserve_usd_micro_now DESC")]
+    for i, pool in enumerate(pools, 1):
+        log.info("candles %d/%d %s +%d", i, len(pools), pool, fetch_candles(c, http, pool, now))
+    return 0
+
+
+def cmd_backtest(a: argparse.Namespace) -> int:
+    from autotrade.backtest.sim import report, run
+
+    c = _bt_open(a.data_dir)
+    print(report(run(c)))
+    return 0
+
+
 def cmd_dashboard(a: argparse.Namespace) -> int:
     from autotrade.api.dashboard import serve
 
@@ -158,7 +193,7 @@ def cmd_dashboard(a: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="autotrade")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("collect", "run", "status", "sign-interim", "dashboard"):
+    for name in ("collect", "run", "status", "sign-interim", "dashboard", "backtest-fetch", "backtest"):
         s = sub.add_parser(name)
         s.add_argument("--data-dir", type=Path, default=Path("data"))
         if name in ("collect", "run"):
@@ -167,6 +202,8 @@ def main(argv: list[str] | None = None) -> int:
         if name == "run":
             s.add_argument("--every", type=float, default=15.0, help="engine cycle seconds")
             s.add_argument("--sweep-every", type=float, default=120.0, help="wide discovery/poll seconds")
+        if name == "backtest-fetch":
+            s.add_argument("--pages", type=int, default=10)
         if name == "dashboard":
             s.add_argument("--port", type=int, default=8765)
         if name == "sign-interim":
@@ -179,6 +216,8 @@ def main(argv: list[str] | None = None) -> int:
         "status": cmd_status,
         "sign-interim": cmd_sign_interim,
         "dashboard": cmd_dashboard,
+        "backtest-fetch": cmd_backtest_fetch,
+        "backtest": cmd_backtest,
     }[a.cmd](a)
 
 

@@ -49,3 +49,33 @@ def rpc_mints(c: HttpClient, rpc_url: str, mints: list[str]) -> Response:
     if not 0 < len(mints) <= RPC_BATCH:
         raise ProviderError("1..100 accounts per RPC call")
     return rpc_call(c, rpc_url, "getMultipleAccounts", [mints, {"encoding": "jsonParsed", "commitment": "confirmed"}])
+
+
+GECKO = "https://api.geckoterminal.com/api/v2"
+GECKO_PACING = {"api.geckoterminal.com": 2.2}  # public API ~30 req/min; 180-day history limit
+
+
+GECKO_LISTINGS = (
+    "pools?sort=h24_volume_usd_desc",
+    "pools?sort=h24_tx_count_desc",
+    "dexes/raydium/pools?sort=h24_volume_usd_desc",
+    "dexes/meteora/pools?sort=h24_volume_usd_desc",
+    "dexes/pumpswap/pools?sort=h24_tx_count_desc",
+    "dexes/orca/pools?sort=h24_volume_usd_desc",
+    "dexes/raydium-clmm/pools?sort=h24_volume_usd_desc",
+)
+
+
+def gecko_pools_page(c: HttpClient, listing: str, page: int) -> Response:
+    if listing not in GECKO_LISTINGS:
+        raise ProviderError("unknown listing")
+    return c.request_json(f"{GECKO}/networks/solana/{listing}&page={int(page)}")
+
+
+def gecko_ohlcv_5m(c: HttpClient, pool: str, before_ts_s: int) -> Response:
+    if not pool.isalnum():
+        raise ProviderError("bad pool address")
+    return c.request_json(
+        f"{GECKO}/networks/solana/pools/{pool}/ohlcv/minute?aggregate=5&limit=1000&currency=usd"
+        f"&token=base&before_timestamp={int(before_ts_s)}"
+    )
