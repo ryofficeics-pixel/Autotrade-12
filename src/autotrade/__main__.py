@@ -88,7 +88,7 @@ def cmd_run(a: argparse.Namespace) -> int:
         while True:
             t0 = time.monotonic()
             if t0 >= next_sweep:
-                log.info("sweep new=%d poll=%s", col.discover(), col.poll(_now_ms()))
+                log.info("sweep new=%d poll=%s pruned=%d", col.discover(), col.poll(_now_ms()), col.prune(_now_ms()))
                 next_sweep = time.monotonic() + a.sweep_every
             rep = eng.cycle()
             log.info("cycle %s", rep)

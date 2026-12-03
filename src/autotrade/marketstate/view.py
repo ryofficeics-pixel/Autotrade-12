@@ -77,13 +77,25 @@ def build_views(conn: sqlite3.Connection, mints: list[str]) -> dict[str, MarketV
         reserve_usd = 0
         reserve_tok = 0
         if verified and isinstance(liq, int) and decimals is not None:
-            reserve_usd = liq // 2 if jup_liq is None else min(liq // 2, jup_liq)  # USD side, pessimistic
+            half = liq // 2  # USD side of a 50/50 pool
+            reserve_usd = half if jup_liq is None else min(half, jup_liq)  # pessimistic depth
             base = dec(liq_base)
             assert base is not None
-            reserve_tok = int((base * (Decimal(10) ** decimals)).to_integral_value(rounding=ROUND_DOWN))
+            scale = Decimal(10) ** decimals
+            # Token reserve from the market price, so the pool's implied price IS the market price;
+            # shrinking only the USD side would make paper buys cheaper than the market.
+            reserve_tok = 0
+            if dex_price is not None and dex_price > 0:
+                reserve_tok = int((Decimal(reserve_usd) / 1_000_000 / dex_price * scale).to_integral_value(ROUND_DOWN))
             if reserve_tok <= 0:
                 verified = False
                 flags.append("ZERO_RESERVE")
+            elif dex_price is not None:
+                # Provider's own base-side amount must roughly match its USD figure (gross inconsistency check).
+                base_value = base * dex_price * 1_000_000
+                if abs(base_value - half) * 10_000 > half * LIQ_CONFLICT_BPS:
+                    flags.append("RESERVE_PRICE_MISMATCH")
+                    conflict = True
         snap = PoolSnapshot(
             snapshot_id=f"pair:{p_id}" + (f"+jup:{j[5]}" if j else ""),
             pool_id=str(pair_addr),

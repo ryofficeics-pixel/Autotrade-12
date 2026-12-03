@@ -82,6 +82,10 @@ class Decision:
 
 
 def _breaker_trips(acct: AccountState, p: RiskParams) -> list[str]:
+    # Incomplete marks value positions at 0; tripping a persistent breaker on that would be a false halt.
+    # Entries are still blocked by MARKS_INCOMPLETE.
+    if not acct.marks_complete:
+        return []
     trips = []
     sod = acct.start_of_day_equity_usd_micro
     # INV-05: equity uses executable-value marks, so unrealized losses are included.

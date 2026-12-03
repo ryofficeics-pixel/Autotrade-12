@@ -14,9 +14,14 @@ from typing import Any
 from autotrade.normalize.records import NormalizeError, parse_dex_pair, parse_jup_prices, parse_mint_account
 from autotrade.providers import sources
 from autotrade.providers.http import HttpClient, ProviderError, Response
-from autotrade.storage.market import MarketStore
+from autotrade.storage.market import MarketStore, prune_raw_bodies
 
 log = logging.getLogger("autotrade.collector")
+RAW_BODY_RETENTION_MS = 3 * 86_400_000  # PROVISIONAL (HISTORICAL_STORAGE_RETENTION); snapshots are kept
+
+
+def _now_ms() -> int:
+    return time.time_ns() // 1_000_000
 
 
 @dataclass(frozen=True)
@@ -50,6 +55,16 @@ class Collector:
         obs = self._store.save_raw(provider, endpoint, params, r.requested_at_ms, r.received_at_ms, r.status, r.body)
         return obs, r
 
+    def prune(self, now_ms: int) -> int:
+        self._c.execute("BEGIN IMMEDIATE")
+        try:
+            n = prune_raw_bodies(self._c, now_ms - RAW_BODY_RETENTION_MS)
+            self._c.execute("COMMIT")
+        except Exception:
+            self._c.execute("ROLLBACK")
+            raise
+        return n
+
     def discover(self) -> int:
         new = 0
         for name, fn in (("token-profiles", sources.dex_latest_profiles), ("token-boosts", sources.dex_latest_boosts)):
@@ -82,7 +97,7 @@ class Collector:
             self._cycle(stats, "dexscreener", "tokens", batch, partial(sources.dex_pairs_for_tokens, self._http, batch))
         for batch in _chunks(mints, sources.JUP_BATCH):
             self._cycle(stats, "jupiter", "price/v3", batch, partial(sources.jup_prices, self._http, batch))
-        for batch in _chunks(self._store.mints_without_info(mints), sources.RPC_BATCH):
+        for batch in _chunks(self._store.mints_without_info(mints, now_ms), sources.RPC_BATCH):
             self._cycle(
                 stats,
                 "solana_rpc",
@@ -99,7 +114,7 @@ class Collector:
         mints = mints[: sources.DEX_BATCH]
         if not mints:
             return stats
-        missing = self._store.mints_without_info(mints)
+        missing = self._store.mints_without_info(mints, _now_ms())
         if missing:
             self._cycle(
                 stats,
@@ -164,7 +179,7 @@ class Collector:
             t0 = time.monotonic()
             if t0 >= next_disc:
                 n = self.discover()
-                log.info("discovery new_tokens=%d", n)
+                log.info("discovery new_tokens=%d pruned_bodies=%d", n, self.prune(_now_ms()))
                 next_disc = t0 + self._cfg.discovery_every_s
             stats = self.poll(time.time_ns() // 1_000_000)
             log.info("poll %s totals=%s", stats, self._store.counts())
