@@ -5,6 +5,7 @@ python -m autotrade status       --data-dir DIR   equity, positions, trades
 python -m autotrade backtest-fetch --data-dir DIR [--pages N]   download 180 d of 5-min candles
 python -m autotrade backtest       --data-dir DIR   replay strat.momentum@1 (research only)
 python -m autotrade sign-interim --data-dir DIR --operator NAME --note TEXT   (OPERATOR ACTION)
+python -m autotrade resume-breaker --data-dir DIR --breaker NAME --operator NAME --note TEXT   (OPERATOR ACTION)
 """
 
 from __future__ import annotations
@@ -187,6 +188,23 @@ def cmd_backtest(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_resume_breaker(a: argparse.Namespace) -> int:
+    from autotrade.risk.engine import RiskStore
+
+    core, _ = _open(a.data_dir)
+    rs = RiskStore(core)
+    if a.breaker not in rs.active_breakers():
+        print(f"breaker {a.breaker} is not active; active: {sorted(rs.active_breakers()) or 'none'}")
+        return 1
+    print(f"You are resuming breaker {a.breaker} after reviewing why it tripped. Type RESUME to continue: ", end="")
+    if input().strip() != "RESUME":
+        print("aborted")
+        return 1
+    rs.resume(a.breaker, a.operator, a.note, _now_ms())
+    print(f"resumed {a.breaker} by {a.operator}")
+    return 0
+
+
 def cmd_dashboard(a: argparse.Namespace) -> int:
     from autotrade.api.dashboard import serve
 
@@ -199,7 +217,16 @@ def cmd_dashboard(a: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="autotrade")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("collect", "run", "status", "sign-interim", "dashboard", "backtest-fetch", "backtest"):
+    for name in (
+        "collect",
+        "run",
+        "status",
+        "sign-interim",
+        "dashboard",
+        "backtest-fetch",
+        "backtest",
+        "resume-breaker",
+    ):
         s = sub.add_parser(name)
         s.add_argument("--data-dir", type=Path, default=Path("data"))
         if name in ("collect", "run"):
@@ -213,6 +240,10 @@ def main(argv: list[str] | None = None) -> int:
             s.add_argument("--refresh-universe", action="store_true")
         if name == "dashboard":
             s.add_argument("--port", type=int, default=8765)
+        if name == "resume-breaker":
+            s.add_argument("--breaker", required=True)
+            s.add_argument("--operator", required=True)
+            s.add_argument("--note", required=True)
         if name == "sign-interim":
             s.add_argument("--operator", required=True)
             s.add_argument("--note", required=True)
@@ -225,6 +256,7 @@ def main(argv: list[str] | None = None) -> int:
         "dashboard": cmd_dashboard,
         "backtest-fetch": cmd_backtest_fetch,
         "backtest": cmd_backtest,
+        "resume-breaker": cmd_resume_breaker,
     }[a.cmd](a)
 
 

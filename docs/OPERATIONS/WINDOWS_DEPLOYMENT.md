@@ -27,6 +27,8 @@ Traffic: ~1 req/s per provider (DEX Screener, Jupiter lite API, Solana public RP
 - Starts **observe-only**: risk set is PROVISIONAL ⇒ every entry rejected (`PARAMS_NOT_APPROVED`), decisions still logged.
 - **Operator action** to enable paper entries (agents never run this):
   `python -m autotrade sign-interim --data-dir <dir> --operator "<your name>" --note "paper interim"` then type `SIGN`.
+- Resume a tripped breaker after review (operator action; dashboard shows active breakers):
+  `python -m autotrade resume-breaker --data-dir <dir> --breaker CONSECUTIVE_LOSSES --operator "<your name>" --note "<why>"` then type `RESUME`. The loss streak restarts at the resume. DRAWDOWN re-trips while equity stays 20 % below peak (by design).
   Signs the register values unchanged as INTERIM_SIGNED (RISK_POLICY), paper only; stored append-only in `core.db`.
 - `python -m autotrade status --data-dir <dir>`: equity, cash, fees, fills, open positions, ledger verification.
 - Strategy: `strat.momentum@1` (CANDIDATE, shadow book). Thresholds PROVISIONAL.

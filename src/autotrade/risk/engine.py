@@ -277,6 +277,12 @@ class RiskStore:
         ).fetchall()
         return frozenset(b for b, a in rows if a == "TRIP")
 
+    def last_resume_ms(self, breaker: str) -> int | None:
+        r = self._c.execute(
+            "SELECT at_ms FROM breaker_event WHERE breaker=? AND action='RESUME' ORDER BY id DESC LIMIT 1", (breaker,)
+        ).fetchone()
+        return None if r is None else int(r[0])
+
     def active_breakers(self) -> frozenset[str]:
         return self._active_in_tx()
 
