@@ -160,8 +160,9 @@ def run(
     for t in times:
         if t // DAY_MS != day:
             day = t // DAY_MS
-            if resume_breakers_daily:
+            if resume_breakers_daily:  # models an operator resume each UTC day; streak restarts from the resume
                 breakers.clear()
+                losses = 0
             sod = cash + sum(value(ps, lq, px, nf) for pl, ps in pos.items() for px, lq in [last_px[pl]])
         for pool, i in by_ts[t]:
             c, mint = data[pool][i], meta[pool][0]
@@ -298,7 +299,8 @@ def report(r: Result) -> str:
         f"start {START_CAPITAL_MICRO / usd:.2f} USD -> end {final / usd:.2f} USD  ({ret:+.1f}%)",
         f"trades={len(tr)}  win rate={(len(wins) * 100 / len(tr)) if tr else 0:.1f} %  net pnl={pnl / usd:+.2f} USD"
         f"  avg/trade={(pnl / len(tr) / usd) if tr else 0:+.3f} USD  max drawdown={mdd / 100:.1f} %",
-        f"signals={r.signals}  open at end={r.open_at_end}  breaker trips={[(d(t), b) for t, b in r.breaker_trips]}",
+        f"signals={r.signals}  open at end={r.open_at_end}  breaker trips={len(r.breaker_trips)}"
+        + (f" (first {d(r.breaker_trips[0][0])} {r.breaker_trips[0][1]})" if r.breaker_trips else ""),
         "rejections: " + ", ".join(f"{k}={v}" for k, v in sorted(r.rejected.items(), key=lambda kv: -kv[1])),
         "by exit: " + ", ".join(f"{k} n={len(v)} pnl={sum(v) / usd:+.2f}" for k, v in sorted(reasons.items())),
         "by month: " + ", ".join(f"{k} n={len(v)} {sum(v) / usd:+.2f}" for k, v in sorted(months.items())),
