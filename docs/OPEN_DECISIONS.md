@@ -14,6 +14,6 @@ Status: living register. Nothing below is resolved unless marked.
 | OD-09 | Fill/slippage model choice and calibration method | Phase 2 | |
 | OD-10 | Readiness gate numbers (Gate C) | before readiness review | |
 | OD-11 | Main branch bootstrap: repository remote is empty; `main` must be created by operator/bootstrap | immediate | see [Audit Report](DOCUMENTATION_AUDIT_REPORT.md) |
-| OD-12 | Phase 1 scope & approval | operator | explicit approval required |
+| OD-12 | Phase 1 scope & approval | operator | **Phase 1 start approved by operator 2026-12-03 (session instruction "start coding now"); scope undefined — initial work limited to `core` module (money, clock, errors), stdlib only, no new deps.** Further scope needs operator definition. |
 | OD-13 | Repository registry: approve/reject candidates | Phase 1 | |
 | OD-14 | UTC-day boundary for daily loss; capital split between profiles | with OD-02 | |
