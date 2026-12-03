@@ -1,0 +1,24 @@
+# Glossary
+- **Mint**: SPL token mint address; identity of a token.
+- **Pool**: liquidity pool / pair address on a DEX; distinct from mint.
+- **Quote asset**: counter-asset of a pool (SOL, USDC, …).
+- **Token-2022**: SPL Token extensions program; extensions (transfer fee, freeze, permanent delegate, transfer hook, …) may affect safety.
+- **Provenance**: provider, endpoint, request id, fetch time, source timestamp for a data point.
+- **Freshness**: age of a data point vs. allowed maximum for its use.
+- **Snapshot**: point-in-time market state of a pool/token.
+- **Trade event**: individual on-chain swap record.
+- **Signal**: strategy output expressing intent; not an order.
+- **Order intent**: signal converted to proposed order, pending risk decision.
+- **Paper fill**: simulated execution result.
+- **Quarantine**: token held out of eligibility pending re-validation (recoverable).
+- **Rejected**: token failed policy; re-evaluated only after cooldown.
+- **PROVISIONAL**: proposed value not yet operator-approved; not policy.
+- **Operator**: the human with final authority.
+- **Active strategy**: single operator-approved immutable strategy version currently allowed to trade.
+- **Candidate**: strategy version in paper test, no capital.
+- **Circuit breaker**: automatic halt on risk condition.
+- **Universe bias / survivorship bias**: evaluating only tokens known to have survived.
+- **Slippage**: difference between expected and executed price from market impact.
+- **Minor units**: smallest accounting unit (micro-USD, 1e-6 USD) stored as integers.
+- **WAL**: SQLite write-ahead log mode.
+- **ADR**: architecture decision record.
