@@ -55,3 +55,20 @@ Statuses: CANDIDATE · UNDER REVIEW · APPROVED · INTEGRATED · REFERENCE ONLY 
 
 ## Change log
 2026-12-03: initial registry from Phase 0 research (web searches for Ponytail, Matt Pocock skills, anti-slop family; remaining entries from general knowledge, unverified).
+
+2026-12-03 (Phase 1, operator instruction "use everything"): integration decisions
+| Resource | New status | Notes |
+|---|---|---|
+| ponytail (DietrichGebert/ponytail @ ebd8654) | **INTEGRATED** (skills only) | 4 markdown skills vendored to `.claude/skills/`; JS hooks/statusline **not** installed (run code on every prompt). See `.claude/skills/PROVENANCE.md` |
+| mattpocock/skills (@ 793bb19) | **INTEGRATED** (6 engineering skills, `mp-*`) | issue-tracker skills skipped (no tracker); git-guardrails skipped (blocks `git push`, conflicts with workflow) |
+| ruff 0.8.4, mypy 1.13.0, pytest 9.0.3, hypothesis 6.122.3, import-linter 2.1, pip-audit 2.7.3 | **INTEGRATED** (dev only, pinned) | CI gates; pytest bumped from 8.3.4 for PYSEC-2026-1845 |
+| gitleaks 8.21.2 | **INTEGRATED** (CI binary, sha256-pinned) | |
+| ruff S rules | **INTEGRATED** | replaces bandit |
+| aislop / KarpeSlop | CANDIDATE (unchanged) | KarpeSlop is TS/JS only; no TS code yet. aislop not yet reviewed |
+| OSV-Scanner, CycloneDX | CANDIDATE (unchanged) | pip-audit covers Python deps now; SBOM at release |
+| TS toolchain | CANDIDATE (unchanged) | no UI yet (Phase 3) |
+| vectorbt, backtesting.py, Backtrader | **REJECTED as dependency** | Commons Clause / AGPL / GPL incompatible until OD-01 license decided; own harness planned |
+| solders / solana-py | UNDER REVIEW (unchanged) | ships keypair/signing code (INV-13); prefer hand-rolled read-only RPC |
+| Helius / Jupiter / DEX Screener | REFERENCE (unchanged) | need network allowlist, API keys and OD-05 verification |
+| Wallet/sniper/copy-trading bots, community DEX Screener wrappers | **REJECTED** (unchanged) | malware/credential-theft risk; INV-13. Not overridable by blanket approval |
+| NSSM / WinSW / pywin32 | UNDER REVIEW (unchanged) | Windows-host only; OD-06 |

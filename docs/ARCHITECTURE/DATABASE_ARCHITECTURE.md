@@ -1,5 +1,5 @@
 # Database Architecture
-Status: DRAFT (Phase 0). No migrations exist yet.
+Status: DRAFT. Migration 1 (`ledger_core`) exists in `src/autotrade/storage/migrations.py`; pending operator review.
 
 ## Engine
 SQLite, WAL, `synchronous=FULL` for ledger DB (durability > speed), `foreign_keys=ON`, `busy_timeout` set, `STRICT` tables. Single writer task. Integrity: `PRAGMA integrity_check` at startup (quick_check) and in backup verification.
@@ -24,4 +24,4 @@ Separation lets `market.db` be pruned/rebuilt/VACUUMed without risking financial
 - **Hash chain** (optional, PROVISIONAL): audit events carry prev-hash for tamper evidence ([Integrity Protection](../SECURITY/DATA_INTEGRITY_PROTECTION.md)).
 - **Migrations**: forward-only, versioned, reviewed, tested on copy, backup before apply. No silent schema change.
 - **Retention**: [Historical Storage](../DATA/HISTORICAL_STORAGE_RETENTION.md); size monitoring alerts.
-- **Time**: UTC ISO text or epoch-ms integer (decide Phase 1; consistent everywhere).
+- **Time**: epoch-ms UTC INTEGER (`ts_ms`), chosen in Phase 1 by implementer for ledger; PROPOSED, operator to confirm; consistent everywhere.

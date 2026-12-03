@@ -27,3 +27,7 @@ State facts: what ran, what passed, what did not. "Insufficient data" beats a gu
 - Money: integer minor units, never floats ([Accounting](docs/TRADING/ACCOUNTING_AND_PNL.md)).
 - Time: UTC, from engine clock; provider timestamps stored separately.
 - Severity: P0–P3 ([Severity](docs/QUALITY/SEVERITY_CLASSIFICATION.md)).
+
+## Dev commands
+`python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]"` then `ruff check . && ruff format --check . && mypy && lint-imports && pytest -q`.
+Vendored skills: `.claude/skills/` (provenance in `PROVENANCE.md`); AGENTS.md overrides them.
