@@ -25,6 +25,9 @@ SOL = "So11111111111111111111111111111111111111112"
 USDC = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
 USDT = "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"
 QUOTES = frozenset({SOL, USDC})
+# Constant-product-style venues only: the fill model is constant-product, and the concentrated-liquidity
+# listings (raydium-clmm, orca) are dominated by spam pools with fake tickers and reserves.
+CP_DEXES = frozenset({"raydium", "pumpswap", "meteora"})
 NOT_MEMECOINS = frozenset({SOL, USDC, USDT})
 # Saves download time only: pegged/major/tokenized-stock bases never produce momentum signals anyway.
 SKIP_SYMBOLS = frozenset(
@@ -72,8 +75,19 @@ def _ms(iso: str) -> int:
     return int(datetime.fromisoformat(iso.replace("Z", "+00:00")).timestamp() * 1000)
 
 
-def parse_pool(item: Any, min_reserve_usd_micro: int) -> tuple[str, str, str, str, int, int] | None:
-    """(pool, mint, name, dex, created_at_ms, reserve_now) for a memecoin/SOL|USDC pool, else None."""
+def _h24_activity(a: dict[str, Any]) -> tuple[int, int]:
+    """(txns_h24, volume_h24_usd_micro) at listing time; 0 when missing."""
+    tx = ((a.get("transactions") or {}).get("h24")) or {}
+    n = sum(int(v) for k in ("buys", "sells") if isinstance(v := tx.get(k), int))
+    vol = to_micro((a.get("volume_usd") or {}).get("h24"))
+    return n, vol or 0
+
+
+def parse_pool(
+    item: Any, min_reserve_usd_micro: int, min_txns_h24: int = 0, min_volume_h24_usd_micro: int = 0
+) -> tuple[str, str, str, str, int, int] | None:
+    """(pool, mint, name, dex, created_at_ms, reserve_now) for an active SOL|USDC-quoted pool, else None.
+    The activity floor (same as the strategy's) drops spam pools with fake reserves and no trading."""
     if not isinstance(item, dict):
         return None
     a = item.get("attributes") or {}
@@ -81,7 +95,7 @@ def parse_pool(item: Any, min_reserve_usd_micro: int) -> tuple[str, str, str, st
     if not (base and quote and dex and base.startswith("solana_") and quote.startswith("solana_")):
         return None
     mint, qmint = base.removeprefix("solana_"), quote.removeprefix("solana_")
-    if qmint not in QUOTES or mint in NOT_MEMECOINS:
+    if qmint not in QUOTES or mint in NOT_MEMECOINS or dex not in CP_DEXES:
         return None
     pool, created, reserve = a.get("address"), a.get("pool_created_at"), a.get("reserve_in_usd")
     if not (isinstance(pool, str) and pool.isalnum() and isinstance(created, str) and reserve is not None):
@@ -89,13 +103,23 @@ def parse_pool(item: Any, min_reserve_usd_micro: int) -> tuple[str, str, str, st
     r = to_micro(reserve)
     if r is None or r < min_reserve_usd_micro:
         return None
+    txns, vol = _h24_activity(a)
+    if txns < min_txns_h24 or vol < min_volume_h24_usd_micro:
+        return None
     sym = str(a.get("name", "")).split(" / ")[0].strip()
     if sym.upper() in SKIP_SYMBOLS or (len(sym) > 1 and sym.endswith("x") and sym[:-1].isupper()):
         return None
     return pool, mint, str(a.get("name", ""))[:80], dex, _ms(created), r
 
 
-def fetch_universe(conn: sqlite3.Connection, http: HttpClient, pages: int, min_reserve_usd_micro: int) -> int:
+def fetch_universe(
+    conn: sqlite3.Connection,
+    http: HttpClient,
+    pages: int,
+    min_reserve_usd_micro: int,
+    min_txns_h24: int = 0,
+    min_volume_h24_usd_micro: int = 0,
+) -> int:
     """Pools from GeckoTerminal's current listing; one pool (largest reserve) per mint."""
     best: dict[str, tuple[str, str, str, str, int, int]] = {}
     for listing in sources.GECKO_LISTINGS:
@@ -107,7 +131,7 @@ def fetch_universe(conn: sqlite3.Connection, http: HttpClient, pages: int, min_r
                 continue
             items = r.data.get("data") if isinstance(r.data, dict) else None
             for it in items if isinstance(items, list) else []:
-                p = parse_pool(it, min_reserve_usd_micro)
+                p = parse_pool(it, min_reserve_usd_micro, min_txns_h24, min_volume_h24_usd_micro)
                 if p and (p[1] not in best or p[5] > best[p[1]][5]):
                     best[p[1]] = p
     conn.execute("BEGIN IMMEDIATE")

@@ -90,6 +90,8 @@ class ParseTest(unittest.TestCase):
                     "name": name,
                     "pool_created_at": "2026-01-01T00:00:00Z",
                     "reserve_in_usd": reserve,
+                    "transactions": {"h24": {"buys": 80, "sells": 40}},
+                    "volume_usd": {"h24": "15000"},
                 },
                 "relationships": {
                     "base_token": {"data": {"id": f"solana_{base}"}},
@@ -105,3 +107,23 @@ class ParseTest(unittest.TestCase):
         self.assertIsNone(parse_pool(item("M1", sol, reserve="100"), 25_000 * USD))
         self.assertIsNone(parse_pool(item("M1", sol, name="NVDAx / SOL"), 25_000 * USD))
         self.assertIsNone(parse_pool(item("M1", sol, name="PYUSD / SOL"), 25_000 * USD))
+        self.assertIsNotNone(parse_pool(item("M1", sol), 25_000 * USD, 100, 10_000 * USD))
+        self.assertIsNone(parse_pool(item("M1", sol), 25_000 * USD, 121, 10_000 * USD))  # fake/idle pool
+        self.assertIsNone(parse_pool(item("M1", sol), 25_000 * USD, 100, 20_000 * USD))
+
+    def test_concentrated_liquidity_venues_excluded(self) -> None:
+        sol = "So11111111111111111111111111111111111111112"
+        it = {
+            "attributes": {
+                "address": "P1",
+                "name": "M / SOL",
+                "pool_created_at": "2026-01-01T00:00:00Z",
+                "reserve_in_usd": "50000",
+            },
+            "relationships": {
+                "base_token": {"data": {"id": "solana_M1"}},
+                "quote_token": {"data": {"id": f"solana_{sol}"}},
+                "dex": {"data": {"id": "raydium-clmm"}},
+            },
+        }
+        self.assertIsNone(parse_pool(it, 0))
