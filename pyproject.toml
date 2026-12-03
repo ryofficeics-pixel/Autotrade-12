@@ -72,3 +72,9 @@ name = "storage has no business modules"
 type = "forbidden"
 source_modules = ["autotrade.storage"]
 forbidden_modules = ["autotrade.ledger", "autotrade.risk", "autotrade.broker", "autotrade.positions", "autotrade.marketstate"]
+
+[[tool.importlinter.contracts]]
+name = "financial modules never touch network providers"
+type = "forbidden"
+source_modules = ["autotrade.core", "autotrade.ledger", "autotrade.risk", "autotrade.broker", "autotrade.positions", "autotrade.marketstate", "autotrade.normalize"]
+forbidden_modules = ["autotrade.providers", "autotrade.collector"]
