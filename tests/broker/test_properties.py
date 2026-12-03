@@ -1,6 +1,7 @@
 """Property tests: any sequence of approved buys/sells keeps INV-10/INV-12 and never creates
 free money at an unchanged pool state (INV-09)."""
 
+import contextlib
 import unittest
 
 from hypothesis import given, settings
@@ -48,10 +49,8 @@ class TestProperties(unittest.TestCase):
             RiskStore(c).record(d)
             if d.status != "APPROVED":
                 continue
-            try:
+            with contextlib.suppress(RejectedAtFill):  # rejection is a valid outcome; invariants checked below
                 b.execute(d.decision_id, s, NOW)
-            except RejectedAtFill:
-                pass
             led.verify()  # sums to zero, cash >= 0, no negative basis
             self.assertGreaterEqual(position_qty(c, "M1"), 0)
             if position_qty(c, "M1") == 0:
