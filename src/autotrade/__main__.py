@@ -8,6 +8,7 @@ python -m autotrade sign-interim --data-dir DIR --operator NAME --note TEXT   (O
 from __future__ import annotations
 
 import argparse
+import contextlib
 import logging
 import sqlite3
 import sys
@@ -27,6 +28,16 @@ log = logging.getLogger("autotrade")
 
 def _now_ms() -> int:
     return time.time_ns() // 1_000_000
+
+
+def _lock(data_dir: Path) -> object:
+    from autotrade.ops.lock import AlreadyRunning, acquire
+
+    data_dir.mkdir(parents=True, exist_ok=True)
+    try:
+        return acquire(data_dir / "engine.lock")
+    except AlreadyRunning as e:
+        raise SystemExit(f"already running on this data dir: {e}") from e
 
 
 def _open(data_dir: Path) -> tuple[sqlite3.Connection, sqlite3.Connection]:
@@ -49,6 +60,7 @@ def _logging(data_dir: Path, name: str) -> None:
 
 def cmd_collect(a: argparse.Namespace) -> int:
     _logging(a.data_dir, "collector")
+    lock = _lock(a.data_dir)  # noqa: F841 (held for process lifetime)
     _, market = _open(a.data_dir)
     col = Collector(market, HttpClient(DEFAULT_PACING), CollectorConfig(rpc_url=a.rpc_url))
     if a.once:
@@ -66,6 +78,7 @@ def cmd_run(a: argparse.Namespace) -> int:
     from autotrade.engine.paper import PaperEngine, ensure_funded
 
     _logging(a.data_dir, "engine")
+    lock = _lock(a.data_dir)  # noqa: F841 (held for process lifetime)
     core, market = _open(a.data_dir)
     ensure_funded(core, _now_ms())
     col = Collector(market, HttpClient(DEFAULT_PACING), CollectorConfig(rpc_url=a.rpc_url))
@@ -133,10 +146,19 @@ def cmd_sign_interim(a: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_dashboard(a: argparse.Namespace) -> int:
+    from autotrade.api.dashboard import serve
+
+    print(f"dashboard: http://127.0.0.1:{a.port}  (data: {a.data_dir})", flush=True)
+    with contextlib.suppress(KeyboardInterrupt):
+        serve(a.data_dir, a.port)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="autotrade")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for name in ("collect", "run", "status", "sign-interim"):
+    for name in ("collect", "run", "status", "sign-interim", "dashboard"):
         s = sub.add_parser(name)
         s.add_argument("--data-dir", type=Path, default=Path("data"))
         if name in ("collect", "run"):
@@ -145,11 +167,19 @@ def main(argv: list[str] | None = None) -> int:
         if name == "run":
             s.add_argument("--every", type=float, default=15.0, help="engine cycle seconds")
             s.add_argument("--sweep-every", type=float, default=120.0, help="wide discovery/poll seconds")
+        if name == "dashboard":
+            s.add_argument("--port", type=int, default=8765)
         if name == "sign-interim":
             s.add_argument("--operator", required=True)
             s.add_argument("--note", required=True)
     a = ap.parse_args(argv)
-    return {"collect": cmd_collect, "run": cmd_run, "status": cmd_status, "sign-interim": cmd_sign_interim}[a.cmd](a)
+    return {
+        "collect": cmd_collect,
+        "run": cmd_run,
+        "status": cmd_status,
+        "sign-interim": cmd_sign_interim,
+        "dashboard": cmd_dashboard,
+    }[a.cmd](a)
 
 
 if __name__ == "__main__":

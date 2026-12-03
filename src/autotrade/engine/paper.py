@@ -47,6 +47,9 @@ class CycleReport:
 
 
 def ensure_funded(core: sqlite3.Connection, now_ms: int) -> None:
+    """Fund once. Restarts must not re-post (the deposit timestamp would differ)."""
+    if core.execute("SELECT 1 FROM ledger_posting WHERE posting_id='initial-deposit'").fetchone():
+        return
     Ledger(core).post(
         "initial-deposit",
         now_ms,

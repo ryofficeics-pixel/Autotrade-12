@@ -195,3 +195,46 @@ class TestStrategy(unittest.TestCase):
             for node in ast.walk(ast.parse(f.read_text())):
                 if isinstance(node, ast.ImportFrom):
                     self.assertFalse(any(x in (node.module or "") for x in ("risk", "broker", "ledger", "storage")))
+
+
+class TestRestart(unittest.TestCase):
+    def test_engine_restart_does_not_refund_or_crash(self):
+        core, mkt, m, e = setup()
+        ensure_funded(core, T0 + 999_999)  # restart later: must be a no-op
+        self.assertEqual(Ledger(core).balance("CASH_USD"), 100_000_000)
+
+
+class TestDashboard(unittest.TestCase):
+    def test_snapshot_reads_without_writing(self):
+        import tempfile
+        from pathlib import Path
+
+        from autotrade.api.dashboard import snapshot
+        from autotrade.storage.db import connect
+
+        with tempfile.TemporaryDirectory() as d:
+            self.assertFalse(snapshot(Path(d))["ok"])
+            c = connect(Path(d) / "core.db")
+            apply_migrations(c, MIGRATIONS)
+            ensure_funded(c, T0)
+            c.close()
+            s = snapshot(Path(d))
+            self.assertTrue(s["ok"])
+            self.assertEqual(s["cash_usd"], 100.0)
+            self.assertTrue(s["risk_set"]["observe_only"])
+            self.assertTrue(s["ledger_verified"])
+
+
+class TestLock(unittest.TestCase):
+    def test_second_instance_refused(self):
+        import tempfile
+        from pathlib import Path
+
+        from autotrade.ops.lock import AlreadyRunning, acquire
+
+        with tempfile.TemporaryDirectory() as d:
+            f = acquire(Path(d) / "x.lock")
+            with self.assertRaises(AlreadyRunning):
+                acquire(Path(d) / "x.lock")
+            f.close()
+            acquire(Path(d) / "x.lock").close()

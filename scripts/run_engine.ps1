@@ -3,6 +3,7 @@
 # Normal run: powershell -ExecutionPolicy Bypass -File scripts\run_engine.ps1
 param([switch]$Setup, [string]$DataDir = "$env:LOCALAPPDATA\Autotrade12\data")
 $ErrorActionPreference = "Stop"
+$Host.UI.RawUI.WindowTitle = "Autotrade-12 Engine"  # start.bat/stop.bat find the window by this title
 Set-Location (Join-Path $PSScriptRoot "..")
 if ($Setup -or -not (Test-Path ".venv")) {
     py -3.12 -m venv .venv

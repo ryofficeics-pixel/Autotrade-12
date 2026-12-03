@@ -30,3 +30,12 @@ Traffic: ~1 req/s per provider (DEX Screener, Jupiter lite API, Solana public RP
   Signs the register values unchanged as INTERIM_SIGNED (RISK_POLICY), paper only; stored append-only in `core.db`.
 - `python -m autotrade status --data-dir <dir>`: equity, cash, fees, fills, open positions, ledger verification.
 - Strategy: `strat.momentum@1` (CANDIDATE, shadow book). Thresholds PROVISIONAL.
+
+## One click: `start.bat`
+Double-click `start.bat` in the repo folder. It:
+1. force-stops any running Autotrade-12 engine/dashboard windows,
+2. creates/updates the Python environment (first run needs Python 3.12+ on PATH),
+3. starts the engine (restart loop) and the dashboard in two windows,
+4. opens http://127.0.0.1:8765 (local only; not reachable from the network).
+`stop.bat` stops both. A second engine on the same data dir is refused by a lock file.
+Signing the interim risk set (`sign-interim`) stays a separate, deliberate operator step.
